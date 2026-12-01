@@ -357,6 +357,41 @@ possibly not to fetch.
 Version `1.0` — first release, so "What's New" isn't shown. For 1.1 onward, keep it to what
 changed for the user, not the build.
 
+#### What's New in 1.1 — drafted 2026-12-01, NOT submitted
+
+> iPhone Duo. Rounds Codex now uses the whole of both displays. Open the phone and the library goes from two cards across to four, and you stay on the page you were reading.
+>
+> iPad. A sidebar, and the list stays open beside what you are reading — choose another condition, drug or calculator without losing your place. Gallery pages open at full size.
+>
+> Shared links open in the app. Tap a Rounds Codex link in Messages or Mail and it goes straight to that condition.
+>
+> "Leave us a review" now takes you to the App Store.
+>
+> The clock and status icons are now readable when your phone is in light mode.
+
+*(595 characters of a 4,000 limit, counted by script, not by eye.)*
+
+**Every line is a claim about the binary, and three of them have not been seen on a device.** Do not
+paste this until steps 4 and 5 of the 1.1 section in `native/MAC-RUNBOOK.md` have passed:
+
+| line | what makes it true | checked where |
+|---|---|---|
+| both displays, two cards to four | the app is built with the iOS 27.1 SDK; the layout tiers start at 600 and 900 px (web v151) | Chromium, against a model of the device. **The simulator is the proof.** |
+| you stay on the page | a fold resizes the app, it does not relaunch it | Chromium, by resizing mid-session. **Simulator.** |
+| iPad sidebar and two panes | web v146/v147, in the payload | on the web since September; this is the first iOS build to carry it |
+| shared links open in the app | `App.entitlements` now claims the host links are shared on | `verify_universal_links.js`. **A real phone is the proof** — the simulator does not fetch link associations the way a device does. |
+| the review button | `fix_review_link.js`, web v151 | `verify_review_link.js`. **One tap on a real phone**, which is also the first check of the App Store ID against the real store. |
+| the clock | a status-bar setting added for Android in September and shared with iOS | read from Capacitor's source. **Nobody has seen it on iOS.** |
+
+If the simulator shows the app is *not* using the outer display's full width, cut the first
+paragraph rather than softening it. "Now uses both displays" over a phone-sized window in the
+middle of the screen is the claim a reviewer checks first.
+
+**Deliberately not said:** "optimized for iPhone Duo" and "Made for iPhone Duo". The first is
+Apple's description of any app built with the 27.1 SDK and the second is the wording of Apple's own
+badge, which Apple adds to the page when Duo screenshots are submitted. Describing what the app does
+is ours to say; the badge is theirs to award.
+
 ---
 
 ## Privacy nutrition label

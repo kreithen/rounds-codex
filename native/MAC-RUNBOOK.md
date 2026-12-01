@@ -21,12 +21,281 @@ real documentation rather than trust this file.
 
 ---
 
+# ▶ THE 1.1 BUILD — iPhone Duo, iPad, and two bug fixes (written 2026-12-01)
+
+**Start here for the next build. Everything below this section is the 1.0 runbook, kept because
+the reasons in it still hold; where a step in it is now wrong it says so.**
+
+**One command per line.** Do not paste a block — `cap init`'s prompt swallowed one in August, and
+a pasted block leaves its last line un-run.
+
+## What 1.1 is
+
+| | |
+|---|---|
+| **iPhone Duo** | Built with Xcode 27.1, the app gets the whole of both displays and keeps clear of the strip down the side where the clock and camera sit. Unfolded it lays out for the width it is given instead of showing a phone column. |
+| **iPad** | First build to carry the sidebar and the two panes (web v146/v147), and the full-size gallery viewer (v149). |
+| **"Leave us a review"** | Opens the App Store on the review sheet. In 1.0 it shows a message saying the app is not in the store yet. |
+| **Shared links** | Open in the app. In 1.0 they open Safari: the project claimed the wrong host. |
+| **Status bar** | White clock and icons on the dark app in every appearance. In 1.0 they are dark on dark when the phone is in light mode. |
+
+## What Apple actually requires, with the source
+
+Read from Apple's own pages on 2026-12-01 — the device is newer than anything I knew, so none of
+this is from memory. Quotations are Apple's.
+
+- **The SDK decides it, not a setting.** *"Apps built with the iOS 27.1 SDK or later are optimized
+  for iPhone Duo."* An app built with an older SDK runs in a compatibility mode at a familiar phone
+  size — which is what the photographs of a friend's Duo showed in November. There is **no
+  Info.plist key** to add; the tech talk names only `UIRequiresFullScreen`, and this project does
+  not set it.
+- **Xcode 27.1.** *"The iPhone Duo simulator in Xcode 27.1"* · *"To get the full-screen experience,
+  download Xcode 27.1."*
+- **The scene life cycle**, which the iOS 27 SDK makes mandatory. **Already done**: the project has
+  had `SceneDelegate.swift`, the `UIApplicationSceneManifest` and `configurationForConnecting` since
+  Capacitor 8.5 generated it. Checked against the template in the `@capacitor/cli` tarball.
+- **The badge comes from screenshots.** *"When you submit iPhone Duo screenshots in App Store
+  Connect, your App Store product page will display a badge to let people know your app is optimized
+  for iPhone Duo."* Sizes and the shot list: `native/SCREENSHOT-SHOTLIST.md`.
+- **Two dates.** From April 2027 every upload must be built with the iOS 27 SDK or later, and Duo
+  screenshots become required for any app built with 27.1. So this rebuild was coming regardless.
+
+## Before you start
+
+- **Xcode 27.1 or later.** ⚠ I do not know which macOS it needs. Open the App Store, look at Xcode:
+  if the Mac is too old it says so there, before you download 15 GB.
+- **Node 22 or newer** — `node -v`. Capacitor 8's CLI refuses older. (Step 0 below says 18; that was
+  true of Capacitor 7.)
+- **The website must be at v151 first.** The payload is built from `rounds-codex-app`, so the
+  review-link fix and the unfolded layout have to be deployed before they can be in the app.
+
+## 1. Get the three repos current
+
+```sh
+cd ~/rounds-codex
+```
+```sh
+git fetch origin
+```
+```sh
+git checkout claude/ios-large-screen-layout-6n2sur
+```
+```sh
+git pull
+```
+
+That one branch now carries the Android work as well (merged 2026-11-24), so it is the branch for
+both platforms.
+
+```sh
+cd ~/rounds-codex-app
+```
+```sh
+git pull
+```
+```sh
+cat version.txt
+```
+
+**It must say `v151` or later.** If it says v150, the deploy has not happened — stop and tell me.
+
+```sh
+cd ~/rounds-codex-ios
+```
+```sh
+git status --short
+```
+
+If that prints anything, **stop and send it to me** rather than discarding it: Xcode edits project
+files quietly, and one of them may be something you meant.
+
+```sh
+git fetch origin
+```
+```sh
+git checkout claude/ios-large-screen-layout-6n2sur
+```
+```sh
+npm ci
+```
+
+That branch is two changes on top of what built 1.0: the version is **1.1 (5)**, and
+`App.entitlements` claims `rounds-codex.netlify.app`. Check both arrived:
+
+```sh
+grep -c "MARKETING_VERSION = 1.1" ios/App/App.xcodeproj/project.pbxproj
+```
+```sh
+grep -c "applinks:rounds-codex.netlify.app</string>" ios/App/App/App.entitlements
+```
+
+Expect **2** and **1**.
+
+## 2. Build the payload
+
+```sh
+cd ~/rounds-codex
+```
+```sh
+rm -rf /tmp/rc-payload
+```
+```sh
+node scripts/build_native_payload.js ../rounds-codex-app /tmp/rc-payload --platform ios --version v1.1.0-ios > /tmp/build.log 2>&1
+```
+```sh
+tail -6 /tmp/build.log
+```
+
+Expect `PAYLOAD : 826.2 MB`. Then four greps. **Run them — build 2 of 1.0 went to App Store Connect
+without the safe-area fix because the Mac's clone had not been pulled, and every command had looked
+like it worked.**
+
+```sh
+grep -c 'id="rc-safe-area-js"' /tmp/rc-payload/index.html
+```
+```sh
+grep -c "RC_REVIEW_URL_IOS" /tmp/rc-payload/index.html
+```
+```sh
+grep -c "reaches the App Store" /tmp/rc-payload/index.html
+```
+```sh
+grep -c "@media (min-width:600px)" /tmp/rc-payload/index.html
+```
+
+Expect **1, 2, 0, 5**. A `0` on the first means the build repo is not on the branch above; a `0` on
+the second, or anything but `0` on the third, means the web clone is not at v151.
+
+## 3. Into the project
+
+```sh
+rm -rf ~/rounds-codex-ios/www
+```
+```sh
+cp -r /tmp/rc-payload ~/rounds-codex-ios/www
+```
+```sh
+cd ~/rounds-codex-ios
+```
+```sh
+npx cap sync ios
+```
+```sh
+npx cap open ios
+```
+
+If Xcode offers **"Update to recommended settings"**, click **Cancel**, as before.
+
+## 4. Run it on the iPhone Duo simulator — this is the step that matters
+
+⚠ **Nothing in this section has been seen by me.** There is no iOS, no WebKit and no Duo simulator
+in a cloud session. Everything was built and tested in Chromium against a *model* of the device —
+Apple publishes screenshot sizes (which give 466 × 678 pt for the outer display and 669 × 951 for
+the inner one) and **no inset values at all**. The CSS does not depend on the numbers; whether
+WebKit hands the page the strip in the first place is the thing only this step can show.
+
+Pick the **iPhone Duo** simulator and run. Apple's talk calls the place you choose it "Device Hub";
+I have not seen Xcode 27.1's interface, so I cannot tell you where the menu is.
+
+Then, in **Safari → Develop → Simulator → App**, type this in the console:
+
+```js
+rcSafeArea()
+```
+
+It prints the four insets the page was actually given, the viewport width, the usable width, and
+how many layout rules it moved. **Do it four times and send me all four** — they are the first real
+measurements of this device anyone on this project will have:
+
+1. **closed**, upright
+2. **open**, as it unfolds
+3. **open**, turned the other way
+4. **closed**, turned on its side
+
+**What you should see.** Closed: `right` (or `left`) is a number around 80, `usable` is the viewport
+minus it, `rulesShifted` equals `rulesFound`. Open, held so it is taller than wide: `left` and
+`right` are 0 and `rulesShifted` is 0.
+
+**Then look, in each posture:**
+
+- **Nothing under the strip.** Library, a condition with audio (Heart Failure), a quiz, a gallery,
+  the full-size viewer (its close and download buttons are the ones nearest the edges), NCLEX from
+  Nursing mode, USMLE Prep from Medical mode.
+- **The tab bar** is whole, with all five tabs, and not under the home indicator.
+- **Closed, on a condition with audio:** the player shows play / previous / next but **not** stop or
+  expand. That is correct — they drop below 400 pt of usable width so the scrubber stays aimable —
+  and it is the visible proof the narrow-screen rules are firing.
+- **Fold and unfold while a condition is open.** You should stay on that condition, and the layout
+  should follow at once.
+- **Open:** the library is three cards across upright and four across the other way; a condition is
+  a centred reading column.
+
+**If something is wrong, which of two things it is:**
+
+| what you see | what it means |
+|---|---|
+| Content runs under the strip, and `rcSafeArea()` shows `left` and `right` both **0** | WebKit is not reporting the strip to the page. The CSS is inert through no fault of its own, and the fix is on the native side: the web view gets pinned to the safe area's side edges in `SceneDelegate.swift`. **I have not written that Swift on purpose** — it would be code nobody has compiled, for a case that may not exist. Send me the four `rcSafeArea()` results and I will write it against what the simulator really reports. |
+| Content runs under the strip, and `rcSafeArea()` shows a **non-zero** inset | A rule is missing or being out-ranked. Tell me which screen; `scripts/verify_safe_area.js` should have caught it and I want to know why it did not. |
+| The app is a phone-sized window with empty space round it | It was not built with the 27.1 SDK. Check Xcode's version. |
+| The app does not launch at all | Send me the Xcode console. The scene life cycle is the one hard requirement of the new SDK and the project has it, so this would be something else. |
+
+**One known gap, stated rather than discovered later.** Apple's guidance has a third posture:
+partly folded, like a tent or a laptop, where the middle of the inner display is the crease.
+Native apps get an API (`ReservedRegion`) to keep things off it. A web view has no equivalent that I
+can verify WebKit supports, so nothing here handles it. Prop the simulator half-open if it lets you
+and tell me what sits across the fold.
+
+## 5. The two fixes, on a real phone
+
+Neither can be tested in the simulator — it has no App Store app and does not fetch link
+associations the way a device does. Install on your iPhone from Xcode (cable, Developer Mode on).
+
+- **About → Leave us a review.** The App Store should open on Rounds Codex with the *Write a Review*
+  sheet up. The address is `https://apps.apple.com/app/id6802452599?action=write-review` — Apple's
+  documented form — and that ID is the one on the landing page, but **this tap is the first time
+  anything has checked it against the real store**. Apple's lookup service is blocked from a
+  session. If it opens somebody else's app, the ID in `native/store-ids.json` is wrong: tell me.
+- **A shared link.** In the app, open a condition, tap Share, send it to yourself in Messages, then
+  tap the link in Messages. It should open in the app, on that condition. If it opens Safari: check
+  that **Signing & Capabilities → Associated Domains** lists all three hosts — that screen shows
+  what will be built, the file only shows what was typed.
+- **The clock**, with the phone in **light** mode. It should be white. This is new in this build
+  (the setting was added for Android in September and is shared), and nobody has seen it on iOS.
+- **iPad, landscape:** the sidebar is a short pill hugging its five buttons, in the middle of the
+  left edge. Until today's fix the app build stretched it to nearly twice that height.
+
+## 6. Archive and upload
+
+Version **1.1**, build **5** are already set. Run the Airplane Mode test in step 9 below against
+this build — it is the app's main claim and a new SDK is exactly the kind of change that could
+disturb it.
+
+1. Run destination **Any iOS Device (arm64)**.
+2. **Product → Archive**.
+3. Organizer → **Distribute App** → App Store Connect → Upload.
+
+## 7. App Store Connect, for 1.1
+
+- **What's New** — drafted in `app-store-submission-draft.md`, under "What's New in 1.1".
+- **iPhone Duo screenshots** — this is what puts the badge on the page. Shot list and exact pixel
+  sizes in `native/SCREENSHOT-SHOTLIST.md`.
+- **iPad screenshots and the iPad line** — drafted in September and never submitted because they
+  were not true of 1.0. They are true of this build.
+- **While you are there, three edits that have been waiting** and need no build: the Copyright
+  field still says `Inc.` (it is `© 2026 Rounds Codex, LLC`), and the description still carries the
+  two wrong claims in `app-store-checklist.md` ("Share any condition, section or gallery" and
+  "197 of them illustrated").
+
+---
+
 ## 0. Before you start
 
 - Xcode, current release. `xcode-select -p` should print a path.
-- Node 18+.
+- Node 18+. **(Now Node 22+ — Capacitor 8's CLI requires it. See the 1.1 section above.)**
 - Apple Developer Program membership active. ⚠ It is enrolled as **Individual**, not Organization — see step 1 and `app-store-checklist.md` §7.
 - Both repos cloned. The build repo is `kreithen/rounds-codex`, branch `claude/native-ios-app`.
+  **(For 1.1 the branch is `claude/ios-large-screen-layout-6n2sur`, and the Capacitor project is in
+  its own repo — see the 1.1 section above. The `git clone` lines below are how 1.0 started.)**
 
 ```sh
 git clone https://github.com/kreithen/rounds-codex.git
@@ -182,6 +451,11 @@ In the `App` target:
 1. **General → Supported Destinations** — keep iPhone **and** iPad.
 2. **Signing & Capabilities** — team `744JSM2Z3H`, automatic signing. (The team displays under the individual's name, not Rounds Codex, Inc. — see step 1.)
 3. **+ Capability → Associated Domains**, add `applinks:roundscodex.com`.
+   **⚠ THIS LINE IS WHY SHARED LINKS HAVE NEVER OPENED THE iOS APP.** It names the download page's
+   site, not the app's. The app shares links on `rounds-codex.netlify.app`, and that is the host
+   the entitlement has to claim. 1.0 (4) was built from exactly this instruction. Fixed in the
+   project for 1.1 (`applinks:rounds-codex.netlify.app`, plus the two brand hosts); found on
+   2026-12-01, the first time the real project file was read rather than the reference copy.
 4. **No Background Assets capability, and no downloader extension.** v1 bundles all the media, so
    there is nothing to download and nothing to declare. The ⚠ that used to sit here — whether
    Apple-hosted packs need a separate extension target — no longer has to be answered.

@@ -63,6 +63,59 @@ depth rather than priority.
 
 ---
 
+## iPhone Duo — added 2026-12-01, for 1.1
+
+**This set is what puts the badge on the product page.** Apple: *"When you submit iPhone Duo
+screenshots in App Store Connect, your App Store product page will display a badge to let people
+know your app is optimized for iPhone Duo."* There is no form to fill in and no setting in the
+project; the screenshots are the request.
+
+**They must be of a build made with Xcode 27.1.** A Duo screenshot of 1.0 would show a phone-sized
+window in the middle of the display — Apple's compatibility mode — and submitting it would be asking
+for a badge with a picture that proves the app has not earned it.
+
+Sizes, from Apple's *Screenshot specifications* page (read 2026-12-01):
+
+| display | portrait | landscape |
+|---|---|---|
+| **outer** (closed) | **1398 × 2034** | 2034 × 1398 |
+| **inner** (open) | 2007 × 2853 | **2853 × 2007** |
+
+The simulator's own screenshot (**⌘S**) saves at exactly the device's size, so there is nothing to
+resize. ⚠ Apple's page does not say whether both displays are required or one is enough. Upload both;
+App Store Connect will say if it wants fewer. From **April 2027** they stop being optional for any
+app built with the 27.1 SDK.
+
+**Outer display, closed — portrait.** The iPhone set above, shots 1–8, unchanged. It is the same
+layout as a phone, which is the point: the app looks right with the phone shut.
+
+**Inner display, open — shoot it the way it unfolds, which is LANDSCAPE.** Opened like a book from
+the closed position the display is wider than it is tall, and that is where the app differs most
+from a phone. Held the other way it is three cards across; this way it is four.
+*(That it unfolds to landscape is my reading of Apple's numbers, not something Apple says in so many
+words: the open display's long side, 951 pt, is about twice the closed display's width, 466, and its
+short side matches the closed display's height. You will see which way it opens the moment you run
+the simulator — if I have it backwards, swap the two orientations and nothing else changes.)*
+
+| # | screen | why it is in this set |
+|---|---|---|
+| D1 | The Library, scrolled so the first two rows of cards are in view | Four cards across where a phone shows two. Scroll down first — at the top of the page the logo and the search field fill the screen and the cards are below the fold. |
+| D2 | A gallery grid (Heart Failure → Illustrations) | Four pages across. |
+| D3 | One illustration open in the viewer | The page uses the full height of the display. |
+| D4 | A condition page (Heart Failure, Medical mode) | The reading column, with room either side. Honest, and less striking than D1–D3 — put it fourth. |
+| D5–D8 | Quiz, USMLE item, a calculator, Clinical Updates | As the iPhone set. |
+
+**Check before shooting, because these are the two ways the set can be wrong:**
+
+1. **Nothing sits under the strip down the side** (the clock and the camera). That is step 4 of the
+   1.1 section in `MAC-RUNBOOK.md`; if it fails there, do not shoot — a screenshot with a button
+   under the status bar is a bug report with your name on it.
+2. **The counts in the captions.** Re-derive them: `node scripts/read_shipped_counts.js
+   ../rounds-codex-app`. On 2026-12-01 they are unchanged from the table above (183 conditions,
+   1,020 pages, 1,840 questions, 1,010 USMLE items, 10 calculators, 470 updates in 25 specialties).
+
+---
+
 ## Order matters on the product page
 
 Shots **1 and 2** are what almost everyone sees. 1 must say *this is a serious clinical library*

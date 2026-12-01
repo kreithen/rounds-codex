@@ -93,6 +93,24 @@ how v147 came out as +10/−0 against v146.
 
 ---
 
+## 2c. iPhone Duo, iOS 1.1 and the review link — 2026-12-01
+
+Same branch, three months later. **`CLAUDE.md` has the section ("iPhone Duo and iOS 1.1") and
+`native/MAC-RUNBOOK.md` has the order of work; this is only the state.**
+
+| | state |
+|---|---|
+| **web v151** — review link, tiers at 600/900 | built in the local clone of `rounds-codex-app`, every guard green, **held for the physician's go-ahead** (a deploy is theirs to approve) |
+| **the payload's safe-area step** — side insets, the stretched sidebar | in this repo; reaches an app at its next build |
+| **the Xcode project** — 1.1 (5), the Universal Links entitlement | branch `claude/ios-large-screen-layout-6n2sur` of `kreithen/rounds-codex-native` |
+| **the Mac** — Xcode 27.1, the Duo simulator, the archive, the screenshots | the physician's, and step 4 of the runbook is the first time any of this runs on WebKit |
+
+Three things this pass got wrong before it got them right, because they are the reusable part:
+the first "before" pictures were rendered from the WEBSITE's files, which made the current app look
+as if it had no status-bar handling (it has; that step runs in the payload chain); the pixel
+comparison went racy the moment it was run four widths at a time; and the photographs that started
+all this were not the gap in the layout at all, but Apple's compatibility mode.
+
 ## 3. Waiting on the physician — nothing here is blocked on code
 
 1. **Two App Store Connect description edits.** No build needed, text fields only:

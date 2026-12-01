@@ -1806,3 +1806,45 @@ still auto-PLACED: the first cut put `#screen2` before `#screen` in the DOM, whi
 to row 2 and rendered it 5,224px below the fold while every other assertion passed. And
 `position:sticky` with `top:8px` pushes an element whose natural position is *above* 8 down to it,
 so the two columns of one grid row did not line up until it became `top:0`.
+
+## v151 — iPhone Duo, and a review button that opens a store (2026-12-01)
+
+**State when this was written: BUILT AND VERIFIED, NOT DEPLOYED.** The commit is in the local clone
+of `rounds-codex-app` and has not been pushed; a deploy is the physician's call. Whether it has
+shipped since is answered by `git show origin/main:version.txt` in the app repo, not by this line.
+
+`index.html`, `sw.js`, `version.txt`. `CACHE` `rounds-codex-v149` → `rounds-codex-v151` (v150
+changed `index.html` and left it at v149).
+
+| change | script | guard, and what it does to v150 |
+|---|---|---|
+| "Leave us a review" opens the App Store / Play instead of toasting that the app is not in the store yet | `scripts/fix_review_link.js` | `verify_review_link.js` — 13 checks fail |
+| the large-screen layout starts at 600px, and its wide tier at 900 (were 720 and 1024) | `scripts/lower_layout_breakpoints.js` | `verify_layout_tiers.js` — 13 checks fail; with `--before`, pixel-identical at 11 widths × 17 screens outside the two bands |
+
+`preflight.sh web`: **16 passed, 0 failed, 1 skipped** (the native variant, as always in web mode).
+`verify_sw_upgrade.js` FROM v149 TO v151: old cache deleted, new one built, app boots offline with
+183 conditions and 102 galleries.
+
+**What a website visitor sees change:** a window between 600 and 719px wide (an unfolded phone, half
+an iPad in Split View, a narrow desktop window) gets the tablet layout — three cards across, a
+520px reading column — instead of the phone column with empty space beside it; between 900 and
+1023px the container is 880 instead of 680. Phones and full-screen iPads are unchanged, to the pixel.
+And the review button works.
+
+### The part that is NOT in the web tree
+
+`scripts/add_safe_area.js` was rewritten the same day, and it runs **in the native payload chain
+only**. Nothing in v151's web bytes carries it. It adds left and right safe-area handling (iPhone
+Duo's status bar runs down the side of its outer display), shifts the narrow-screen media queries by
+the side insets, and fixes a bug of its own making — the iPad sidebar stretched to nearly twice its
+height in every app build since v146. Guard: `verify_safe_area.js`, payload only; the v150 payload
+fails **132** of its checks and the v151 payload none. `preflight.sh ios`: **16 passed, 0 failed,
+0 skipped**, 826.2 MB.
+
+**The Android app on Play has the stretched sidebar today** (tablets, landscape, 1180dp and up). It
+is fixed in the chain, so it is fixed in the next Android build, whenever that is.
+
+### Not verified, and what will verify it
+
+Nothing here has run on WebKit, on iOS or on an iPhone Duo. `native/MAC-RUNBOOK.md` (the 1.1
+section) is the order of work, and its step 4 says what to read off the simulator.

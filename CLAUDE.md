@@ -330,8 +330,15 @@ pushed into that conversation's tree. Full picture in `UNIVERSAL-LINKS.md`.
   measured **0.78**, and the identical number across four sizes is what proved the crop happened
   once upstream and propagated rather than four separate mistakes. A check that counted bright
   pixels, or tested the centroid, would have passed all four.
-  Fixed in v143 (web) and `native/play-graphics/play-icon-512.png` (Play). **iOS still has it** —
-  its store icon comes from the binary, so it is a 1.0.1 build item, not a listing edit.
+  Fixed in v143 (web) and `native/play-graphics/play-icon-512.png` (Play). ~~**iOS still has it**~~
+  **— WRONG, corrected 2026-12-01: iOS never had it.** The claim was an inference from "every
+  shipped icon" and nobody could read the Xcode project to check. Read at last: the iOS icon
+  measures 779 × 791, **aspect 0.98, a closed ring** — hand-made by the physician from the circular
+  mark, so it never went through the pipeline that cropped the others. It is a different
+  *rendering* (brighter, larger, on black), which is a brand choice and not a defect.
+  **The guard is right and the claim about iOS was not derived from it.** And the "fixed" 1024px
+  icon generated for iOS was RGBA, which App Store Connect refuses even fully opaque — the corner
+  check asserted the VALUES were 255 and never asked whether the channel existed. Now saved RGB.
   **The rest of the brand artwork was audited 2026-09-16 and is CLEAN** — `BRAND-ASSET-AUDIT.md`.
   The crop never spread past those files. It did surface two other inconsistencies: the USMLE
   module's logo was the **wordmark only, no emblem** (`usmle/assets/logo.png`, the same file as
@@ -1269,8 +1276,133 @@ text and generated clinical imagery still get shown for Dr. Kreithen's review ra
 on my own judgement. Autonomy is about mechanics, not about medical correctness.
 
 ## Working branch
-Develop on **`claude/usmle-rounds-codex-module-bmpl61`**. Commit + push there; never push elsewhere
-without explicit permission. Do NOT open a PR unless the user asks.
+Develop on **`claude/ios-large-screen-layout-6n2sur`** — the newest branch on the native line, and
+since 2026-11-24 it carries the Android line as well (`claude/native-android-app-fzzjss` was merged
+in), so ONE branch describes the live app. (`claude/usmle-rounds-codex-module-bmpl61`, named here
+until 2026-12-01, is an ancestor.) Commit + push there; never push elsewhere without explicit
+permission. Do NOT open a PR unless the user asks.
+
+## iPhone Duo and iOS 1.1 — built 2026-12-01. READ BEFORE TOUCHING INSETS OR BREAKPOINTS.
+Apple's first folding iPhone shipped in autumn 2026, after the model's training. **Everything here
+about the device was read from Apple's pages that day or derived from them; nothing is from
+memory.** The Mac steps are the **1.1 section at the top of `native/MAC-RUNBOOK.md`**.
+
+**What the device is, as far as a layout cares** (Apple publishes screenshot sizes and NO point
+sizes or insets — these are divisions by 3, not quotations):
+
+| | points | what the app does there |
+|---|---|---|
+| **outer display** (closed) | ~466 × 678 | a strip down one side holds the clock, camera and bars; ~382 usable. The phone layout. |
+| **inner, as it unfolds** | ~951 × 669 | the strip stays on the side. 880 container, four cards across, 520 reading column. |
+| **inner, held upright** | ~669 × 951 | ordinary top and bottom bars. Fluid container, three cards across. |
+
+- **The SDK decides compatibility, not a setting.** *"Apps built with the iOS 27.1 SDK or later are
+  optimized for iPhone Duo."* Older SDK → **compatibility mode**, a phone-sized window — which is
+  what the photographs of a friend's Duo showed in November (**not** the 469–719 gap; that gap is
+  what the rebuild CREATES by handing the app the whole inner display). No Info.plist key exists.
+- **The Xcode project needed nothing for it.** It has been on the UIScene life cycle since
+  Capacitor 8.5 generated it, which is the iOS 27 SDK's one hard requirement. Capacitor stays at
+  8.5.0 (8.5.0 → 8.6.3 read as a diff: security hardening, nothing about the device).
+- **The badge is awarded for screenshots.** Submitting Duo screenshots (1398 × 2034 outer,
+  2007 × 2853 / 2853 × 2007 inner) puts it on the product page. From April 2027 every upload needs
+  the iOS 27 SDK and Duo screenshots become required for 27.1 builds.
+
+**Three pieces of work. Two are in the web tree (v151), one is in the payload chain only.**
+
+1. **`scripts/fix_review_link.js` — "Leave us a review" had never opened a store.** Installed
+   2026-08-01 with `var RC_REVIEW_URL=''` and a toast saying the app was not in the store yet; both
+   listings went live and nobody came back. Website, iOS 1.0 (4) and the Play build all carried it,
+   for four months. **Same shape as the gallery PDF stub: a control whose whole behaviour is a
+   toast looks like a control that works.** Two stores and ONE build, so the page decides at run
+   time: `window.Capacitor.getPlatform()` in the shells (Capacitor injects it; an iPad's WKWebView
+   calls itself a Macintosh, so the UA cannot be used there), the UA in a browser.
+   iOS → `https://apps.apple.com/app/id<ID>?action=write-review`, Apple's documented form; Android
+   → the Play listing. **The ids live in `native/store-ids.json` and nowhere else.**
+   How it is opened was READ from the two shells' source in the npm tarballs: iOS hands a
+   new-window navigation to `UIApplication.open`; Android's client has **no `onCreateWindow`** and
+   handles a top-level navigation by intent, so the Android shell navigates and everything else
+   calls `window.open`. `verify_review_link.js` clicks the real button on six simulated platforms
+   and compares the URL actually requested; 13 checks fail on v150.
+   **Never checked against Apple:** `itunes.apple.com` is blocked for curl and does not resolve for
+   the fetch tool. The id is the landing page's. One tap on a real phone is the confirmation.
+2. **`scripts/lower_layout_breakpoints.js` — the tiers start at 600 and 900, not 720 and 1024.**
+   669 fell in the band where the app is still a 468px column with 101px of nothing each side; 951
+   got the 680 container with 135. **600 is where the Level 1 rules start to be true** (below it the
+   520 reading cap is the whole screen) and **900 is the first width an 880 container fits in**.
+   The rail (1024) and the two panes (1180) are untouched — neither fits in 951.
+   `verify_layout_tiers.js --before <v150>`: pixel-identical at 11 widths × 17 screens outside the
+   two bands, and it proves the comparison can see a difference at 669 and 951.
+3. **`scripts/add_safe_area.js` — left and right, and a bug it had been causing.** Runs in the
+   payload chain only, so **the payload has one more stylesheet than the web tree and its own
+   cascade**. Guarded by `verify_safe_area.js` (payload only; in `preflight.sh ios|android`).
+
+**Four traps from the safe-area work, each of which cost a wrong first answer:**
+
+- **"This block is appended last, so it wins" is true of every LATER BREAKPOINT too, and of nothing
+  in the BODY.** The block's unscoped `.nav{bottom:…}` out-ranked Level 2's `bottom:auto` at 1180,
+  and a box with `top` AND `bottom` and `height:auto` is **stretched between them**: the iPad
+  sidebar measured 287px in the web tree and **498px in the payload**. It is in the Android build
+  on Play and would have gone to iPad with this one. `verify_large_screen_l2.js` could not see it —
+  it is right about the web tree. In the other direction, `#rc-gate`'s rule lives in the
+  `about-css` stylesheet **in the body**, 5,000 lines after the head, so a same-specificity rule in
+  this block lost to it; it needs the `body` prefix. **Any rule added to this block has to be
+  checked against each tier and against every stylesheet outside the head.**
+- **A media query reads the VIEWPORT, and an inset down one side makes the viewport a lie.** At
+  466 wide with an 84 strip there are 382px to draw in, and the app's 405/400/376px rules do not
+  fire, so the outer display would get the 466 arrangement squeezed into 382 with nothing under the
+  strip and no assertion failing. `env()` cannot go in a media query; container queries would put
+  containment on an ancestor of five fixed boxes. So a few lines of script **shift every
+  `(max-width:N)` threshold by the side insets in the CSSOM** — `viewport ≤ N + insets` *is*
+  `usable ≤ N`. It rescans when a stylesheet is added (three parts of the app inject their own).
+  **Tested as an equivalence, not a property list:** 466 + strip must be element-for-element
+  identical to a plain 382 phone, on 16 screens, strip on either side.
+- **Chromium can emulate the insets for real.** `Emulation.setSafeAreaInsetsOverride` over CDP makes
+  `env(safe-area-inset-*)` resolve to the values given (measured on 158: 11/84/21/7 reads back
+  exactly). So the guard is the page's own CSS reacting to real `env()`, not a copy with numbers
+  substituted. **This is the tool every earlier safe-area question on this project lacked.**
+- **`position:fixed` boxes get nothing from `<body>`.** Five carry content (tab bar, toast, viewer,
+  NCLEX, disclaimer). The viewer takes **borders, not padding** — its bars are `position:absolute`
+  and lay out against the padding box, the same trap already recorded for `.vtop`.
+
+**`rcSafeArea()`** is in every payload: type it in Safari's Web Inspector (or `chrome://inspect`)
+and it prints the four insets the page was really given, the usable width and how many rules it
+moved. **The first real measurement of a Duo will come from the physician typing that**, and until
+then the device rows in `verify_safe_area.js` are a labelled MODEL. If it reads 0 while the app is
+drawn under the strip, WebKit is not reporting the strip and the fix is native (pin the web view to
+the safe area's side edges) — **deliberately not written**, because it would be uncompiled Swift for
+a case that may not exist.
+
+**What reading the Xcode project found in ten minutes, after three months of inferring it:**
+`add_repo` on `kreithen/rounds-codex-native` works with no prompt for read.
+- **iOS 1.0 (4) shipped claiming `applinks:roundscodex.com` ONLY**, so no shared link has ever
+  opened the iOS app. Known since September, filed as a 1.0.1 item, never read. Fixed on that
+  repo's `claude/ios-large-screen-layout-6n2sur`; `verify_universal_links.js` now reads the
+  project's entitlement and fails on the shipped one.
+- **The iOS icon was never cropped** (see the icon note above). A "fix" was queued for a defect that
+  did not exist, and the fix would have been rejected at upload.
+- **The status-bar style added for Android in September reaches iOS in this build**: `DARK` maps to
+  `.lightContent` (read from `SystemBars.swift`), so the clock goes white. 1.0 follows the system
+  appearance, i.e. dark-on-dark in light mode.
+
+**Still true and easy to forget:**
+- **Nothing here has run on WebKit, iOS or a Duo.** Chromium against a model. The runbook's step 4
+  is the proof, and it says which of two failures means what.
+- **The partly-folded posture is not handled.** Native apps get `ReservedRegion`; nothing
+  equivalent is verified for a web view.
+- **The unfolded display's natural orientation is LANDSCAPE** — my reading of Apple's sizes, not
+  Apple's words. There the library shows no complete card above the fold (the logo block and the
+  tab bar eat 669pt). A side rail for wide-and-short windows fixes it (mock-up shown to the
+  physician 2026-12-01); it changes navigation, so it is their decision and is NOT built.
+- **Android gets all of this at its next build** — same chain, same bytes — including the sidebar
+  fix it needs today. **And an inconsistency seen in passing, not investigated:** the Android
+  manifest's App Links filter claims `roundscodex.com`, while `assetlinks.json` is on
+  `rounds-codex.netlify.app` and that is the host shared links use. That is the iOS entitlement bug
+  in mirror image; `ROAD-TO-PUBLISHED.md` records `roundscodex.com/c/chf` opening the app, which
+  the two-sites fact (re-confirmed through the Netlify connector 2026-12-01) does not explain.
+- **Pixel comparisons race when run in parallel.** A fixed settle time that is enough on an idle
+  machine is too short on a loaded one; `verify_layout_tiers.js` waits for network idle, then for
+  three agreeing reads, and counts a mismatch only if it survives two re-reads — and a **control
+  run** (the same tree against itself) is what showed the library pane differs every time.
 
 ## Large screens — Level 2 shipped as v146/v147 (2026-09-16)
 `scripts/add_large_screen_l2.js`: above **1180px** the nav becomes a left sidebar and the list you
@@ -1289,6 +1421,8 @@ section — it now carries what was built and the seven places the plan was wron
   rendering fact, not a routing one** — that is the answer to the plan's open question.
 - **1180 is measured, not chosen**: `.app` sits at `(W + 200)/2 - 440` and must clear the 168px
   rail plus gutters, which needs W ≥ 1096. iPad **13" portrait is 1024 and stays single-pane**.
+  *(2026-12-01: the tiers BELOW this one moved — Level 1 starts at 600 and the 880 container at
+  900 — but 1180 and the rail's 1024 did not. See the iPhone Duo section above.)*
 - **Selecting a sibling REPLACES the stack top** — pushing makes Back walk out through every card
   you clicked. **The condition swipe is off** in two-pane, because its handler is bound to `#screen`
   and that now holds the LIST. **The rail is off** too: rail + list needs 1208px of content.
@@ -1304,6 +1438,12 @@ the physician, and what was deliberately left alone with the reason. It is the n
 native line — **continue from it, not from `claude/no-wall-ios-variant-nbyd9v`.**
 
 ## The native iOS app — ITS OWN CONVERSATION (2026-08-17)
+> **2026-12-01: the next build is 1.1 (5), and the project is no longer on one Mac only.** It is in
+> `kreithen/rounds-codex-native` (the folder on the Mac is still `~/rounds-codex-ios`), readable
+> from a session with `add_repo`. See "iPhone Duo and iOS 1.1" above and the 1.1 section of
+> `native/MAC-RUNBOOK.md`. The paragraphs below are the August state and are kept as history —
+> "Nothing native exists yet" stopped being true on 2026-08-17.
+
 Building the website into an App Store submission. Handed off to a separate conversation on branch
 **`claude/native-ios-app`**. **Read `HANDOFF-native-ios-app.md` first**, then
 `app-store-checklist.md` (the single current checklist — the three older store docs are superseded

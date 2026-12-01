@@ -387,7 +387,31 @@ phone. Deferred deliberately; does not affect review or a US release.
 - [x] **Screenshots.** **DONE 2026-08-18** — eight framings shot on the iPhone 17 Pro Max simulator
       (6.9", the required size) and eight on iPad Pro 13", off build 4. Shot list and the reasons
       for the order: `native/SCREENSHOT-SHOTLIST.md`.
-> ## 1.0.1 IS PREPARED AND WAITING ON THE MAC — 2026-09-16
+> ## 1.1 IS PREPARED AND WAITING ON THE MAC — 2026-12-01 (it replaces the 1.0.1 below)
+>
+> The 1.0.1 that was "waiting on the Mac" since September was never built, and in December the
+> iPhone Duo made a rebuild unavoidable: an app is only given the device's full displays if it is
+> **built with the iOS 27.1 SDK**, and from April 2027 every upload has to be built with the iOS 27
+> SDK anyway. So 1.0.1's items ride with it, and the build is **1.1 (5)**.
+> **The ordered steps are the 1.1 section at the top of `native/MAC-RUNBOOK.md`.**
+>
+> | item | state on 2026-12-01 |
+> |---|---|
+> | **iPhone Duo** | ✅ web side built and guarded (v151 + the payload's safe-area step). ⚠ **Never run on WebKit or the Duo simulator** — step 4 of the runbook is the proof. |
+> | **Universal Links entitlement** | ✅ **in the Xcode project now**, on branch `claude/ios-large-screen-layout-6n2sur` of `kreithen/rounds-codex-native`, byte-identical to the reference copy. `verify_universal_links.js` reads the project's file and fails on the one 1.0 shipped. |
+> | **Version** | ✅ 1.1 (5) set in `project.pbxproj`. |
+> | **"Leave us a review"** | ✅ web v151. Opens the App Store's write-review sheet; needs one tap on a real phone. |
+> | **iPad sidebar, two panes, full-size viewer** | ✅ in the payload. ⚠ and a bug in them is fixed: the app builds stretched the sidebar to twice its height (see `CLAUDE.md`). |
+> | **App icon** | ❌ **NOT a defect — the September entry below was wrong.** The icon in the project has a complete ring. Left alone; see the corrected item. |
+> | **What's New, Duo screenshots, iPad screenshots** | ✅ drafted: `app-store-submission-draft.md`, `native/SCREENSHOT-SHOTLIST.md`. |
+> | **Capacitor** | unchanged, 8.5.0. The project already has the scene life cycle the new SDK requires. |
+>
+> **Payload built and verified 2026-12-01 from v151: `preflight.sh ios` 16 passed, 0 failed,
+> 0 skipped**, 826.2 MB.
+>
+> ---
+>
+> ## ~~1.0.1 IS PREPARED AND WAITING ON THE MAC — 2026-09-16~~ (superseded by 1.1, kept as written)
 >
 > Three items, all ready. Nothing below needs another session; it needs Xcode.
 >
@@ -412,7 +436,22 @@ phone. Deferred deliberately; does not affect review or a US release.
 > including iOS** — deployment target 14.0 → 15.0, dropping iOS 14 devices. It does not touch the
 > live 1.0(4), but it binds this 1.0.1. Decide the order deliberately.
 
-- [ ] **1.0.1 — THE APP ICON IS A CROPPED VERSION OF THE BRAND MARK.** Found 2026-09-16 by the
+- [x] **CORRECTION, 2026-12-01 — THE iOS ICON IS NOT CROPPED, AND THE ENTRY BELOW SAYS IT IS.**
+      The entry was right about the four web icons and the Play icon, and then assumed iOS had the
+      same file. It never did. The Xcode project became readable on 2026-12-01 and the icon in it
+      (`AppIcon-512@2x.png`, 1024 × 1024, RGB) measures **779 × 791, aspect 0.98 — a closed ring**:
+      the physician made it by hand from the circular mark, exactly as `MAC-RUNBOOK.md` §7 said to,
+      and never went through the pipeline that produced the crop. **Nobody had looked.** The claim
+      was copied into `CLAUDE.md`, the brand audit and this checklist as a 1.0.1 build item, and the
+      "fixed" icon generated for it would have been **refused at upload** — it was written RGBA, and
+      App Store Connect rejects an alpha channel even when every pixel is opaque (now RGB, and
+      asserted, in `scripts/build_app_icons.py`).
+      What is true: the iOS icon is a **different rendering** from the Play and web icons — brighter,
+      76% of the canvas instead of 70%, on black with the navy artwork inset about 77 px.
+      `native/ios-project/AppIcon-1024.png` is there if the stores should match. That is a brand
+      choice for the physician, not a defect, and 1.1 does not change the icon.
+- [ ] ~~**1.0.1 — THE APP ICON IS A CROPPED VERSION OF THE BRAND MARK.**~~ *(true of the web and Play
+      icons, fixed in v143; NOT true of iOS — see the correction above.)* Found 2026-09-16 by the
       physician while uploading the Play listing — "don't see the full circle". The emblem in
       `scripts/logo-trim.png` is a **closed ring** with the ECG trace running through it and out
       both sides; every shipped icon has the right arc missing, so it reads as a "C". Measured by
@@ -448,7 +487,13 @@ phone. Deferred deliberately; does not affect review or a US release.
       `node scripts/verify_listing_counts.js ../rounds-codex-app`.
       **A description edit alone does not need a new build or a review cycle** — the fields can be
       updated on the live version in App Store Connect.
-- [ ] **1.0.1 — Universal Links do not work, and the reason is a second Netlify site.**
+- [x] **FIXED IN THE PROJECT FOR 1.1, 2026-12-01 — Universal Links.** `App.entitlements` on the
+      native repo's branch claims `rounds-codex.netlify.app` (the host every shared link uses) plus
+      the two brand hosts. Confirmed the same day through the Netlify connector that the two sites
+      are still separate (`roundscodexwebsite` → roundscodex.com, `rounds-codex` → the app) and
+      from `main` that the landing site publishes no AASA. Needs a real phone to prove; the entry
+      below is the history.
+- [ ] ~~**1.0.1 — Universal Links do not work, and the reason is a second Netlify site.**~~
       Discovered 2026-08-18 while checking the URLs for the submission form. The account has TWO
       Netlify projects: `rounds-codex` (the app, `rounds-codex.netlify.app`) and
       **`roundscodexwebsite`, whose primary URL is `https://roundscodex.com`** — a separate
