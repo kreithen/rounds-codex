@@ -359,7 +359,7 @@ changed for the user, not the build.
 
 #### What's New in 1.1 — drafted 2026-12-01, NOT submitted
 
-> iPhone Duo. Rounds Codex now uses the whole of both displays. Open the phone and the library goes from two cards across to four, and you stay on the page you were reading.
+> iPhone Duo. Rounds Codex now uses the whole of both displays. Open the phone and the tab bar moves to the side, the library goes from two cards across to three, and you stay on the page you were reading.
 >
 > iPad. A sidebar, and the list stays open beside what you are reading — choose another condition, drug or calculator without losing your place. Gallery pages open at full size.
 >
@@ -369,14 +369,14 @@ changed for the user, not the build.
 >
 > The clock and status icons are now readable when your phone is in light mode.
 
-*(595 characters of a 4,000 limit, counted by script, not by eye.)*
+*(627 characters of a 4,000 limit, counted by script, not by eye.)*
 
 **Every line is a claim about the binary, and three of them have not been seen on a device.** Do not
 paste this until steps 4 and 5 of the 1.1 section in `native/MAC-RUNBOOK.md` have passed:
 
 | line | what makes it true | checked where |
 |---|---|---|
-| both displays, two cards to four | the app is built with the iOS 27.1 SDK; the layout tiers start at 600 and 900 px (web v151) | Chromium, against a model of the device. **The simulator is the proof.** |
+| both displays; the tab bar moves to the side; two cards to three | the app is built with the iOS 27.1 SDK; the layout tiers start at 600 and 900 px (web v151); a window about 951 × 669 gets the side rail (web v152) | Chromium, against a model of the device. **The simulator is the proof** — and if the open display turns out not to be inside 900–1023 × 500–720 points the tab bar stays at the bottom and "moves to the side" has to come out. |
 | you stay on the page | a fold resizes the app, it does not relaunch it | Chromium, by resizing mid-session. **Simulator.** |
 | iPad sidebar and two panes | web v146/v147, in the payload | on the web since September; this is the first iOS build to carry it |
 | shared links open in the app | `App.entitlements` now claims the host links are shared on | `verify_universal_links.js`. **A real phone is the proof** — the simulator does not fetch link associations the way a device does. |

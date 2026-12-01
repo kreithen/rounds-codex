@@ -1809,9 +1809,12 @@ so the two columns of one grid row did not line up until it became `top:0`.
 
 ## v151 — iPhone Duo, and a review button that opens a store (2026-12-01)
 
-**State when this was written: BUILT AND VERIFIED, NOT DEPLOYED.** The commit is in the local clone
-of `rounds-codex-app` and has not been pushed; a deploy is the physician's call. Whether it has
-shipped since is answered by `git show origin/main:version.txt` in the app repo, not by this line.
+**DEPLOYED 2026-12-01**, on the physician's go-ahead: `rounds-codex-app` `c7114d7`. The live site
+served v151 **58 seconds** after the push, and `index.html`, `sw.js` and `version.txt` fetched from
+it were md5-identical to the tested build (Node's `https` reaches `rounds-codex.netlify.app`
+directly today; `curl` goes through the agent proxy and does not). Netlify's current deploy moved
+from `6ab1370b…` to `6b0efdbe…`, state `ready`.
+*(This line first read "BUILT AND VERIFIED, NOT DEPLOYED", which was true for forty minutes.)*
 
 `index.html`, `sw.js`, `version.txt`. `CACHE` `rounds-codex-v149` → `rounds-codex-v151` (v150
 changed `index.html` and left it at v149).
@@ -1848,3 +1851,74 @@ is fixed in the chain, so it is fixed in the next Android build, whenever that i
 
 Nothing here has run on WebKit, on iOS or on an iPhone Duo. `native/MAC-RUNBOOK.md` (the 1.1
 section) is the order of work, and its step 4 says what to read off the simulator.
+
+## v152 — the tab bar moves to the side when an iPhone Duo is opened (2026-12-01)
+
+**DEPLOYED 2026-12-01**: `rounds-codex-app` `72c0bca`. Netlify deploy `6b0f07dd…`, `commit_ref`
+equal to the pushed commit, `manual_deploy: false`, created 17:46:05Z and published 17:46:42Z —
+**37 seconds**. `index.html`, `sw.js` and `version.txt` fetched from the live site were
+md5-identical to the pushed tree. **Every check was then re-run on those exact bytes**, because the
+tree had been re-stamped after the last full run: `preflight.sh web` 16 passed, 0 failed, 1 skipped
+(the native variant, as always in web mode); `preflight.sh ios`, on a payload built from the live
+tree, 16 passed, 0 failed, 0 skipped.
+
+`index.html`, `sw.js`, `version.txt`. `CACHE` `rounds-codex-v151` → `rounds-codex-v152`.
+`scripts/add_short_wide_rail.js`; guarded by `verify_layout_tiers.js` (55 checks; **14 fail on
+v151**, and on the tier's own first build — see below — 2).
+
+**The physician's decision, from a mock-up, the same afternoon v151 shipped:** build the side rail
+before archiving iOS 1.1, for **Duo-shaped windows only**.
+
+In a window 900–1023 px wide **and** 500–720 px tall the tab bar becomes the side rail Level 2
+builds at 1180px, and the library drops its logo block. That shape is an iPhone Duo opened like a
+book (about 951 × 669). Measured there, with the system strip modelled down the right:
+
+| | first card starts at | cards completely in view |
+|---|---|---|
+| v151 | 610px of 669 | **0** |
+| v152 | 464px | **3** |
+
+**What does not change, and the guard proves each one:** an iPhone on its side (956 × 440), a tall
+window of the same width (951 × 951), every iPad, and one pixel outside each edge of the box.
+Against v151, 16 window shapes × 17 screens are pixel-identical; only the three shapes inside the
+box differ (14 of 17 screens each).
+
+**Found in the first real screenshots, not in the mock-up and not by any assertion:** the quiz, a
+gallery and the review session hide the tab bar (`IMMERSIVE` in the app), and the first build of
+the tier left them with the rail's 200px standing empty down the left — the gutter is reserved on
+`<body>`, which cannot see which view is showing. A gallery was 751px and three pages across; the
+quiz had 316px on its left and 116 on its right. Those three views now take the gutter back
+(`margin-left:-200px;width:calc(100% + 200px)`; the names are read from the app's own `IMMERSIVE`
+array by the patcher). A gallery is 880px and **four** across, the quiz is centred. The guard gained
+a check that asserts the outcome for every screen where the bar is hidden, **and it was run
+against a copy of the live tree with that one rule removed: exactly those two checks fail** (51
+passed, 2 failed). Level 2 has the same gutter on those three screens above 1180px; it has shipped
+since September and was left alone.
+*(Those are web-tree figures, with no system strip. In the app build with the strip modelled at
+84px the same screens measure 867px and four across, and 174/173px either side of the quiz.)*
+
+It stops at 1023px because from 1024 the condition page has a rail of its own (520 + 360) and the
+two cannot share the width.
+
+**In the app builds** the payload's safe-area step restates the rail with the insets added
+(`add_safe_area.js` reads the tier's media query out of the tree; it is written in one place).
+`verify_safe_area.js` on the v152 payload: **1,203 passed, 0 failed**, including the unfolded Duo
+with the strip on either side. Payload **826.3 MB** — 866,386,646 bytes in 2,456 files, which is
+826.25 and so sits on the rounding edge: v151's printed 826.2, and a build on the Mac may print
+either.
+
+**What the physician was sent:** six screens rendered from that payload at 951 × 669 (library,
+a condition, a gallery, a quiz, the viewer, and the library with the strip on the other side).
+Looking at them raised two questions, both answered by measurement and neither a change: the
+viewer's thumbnail strip overlaps the foot of the page (that is `fix_viewer_scale.js`'s documented
+132px budget — "`.vbot`'s scrim deliberately overlapping the lower edge of the artwork" — and is
+the same on a phone); and the NCLEX / USMLE banner and the Rx cards run to the pane's edge while the
+search field is inset 16px (also true at 390px, so it is the app's design, not the tier's).
+
+### Not verified, and what will verify it
+
+Unchanged from v151: nothing here has run on WebKit, on iOS or on an iPhone Duo. If the real
+unfolded window is not inside 900–1023 × 500–720 points the rail does not switch on and the app
+shows v151's layout; step 4 of the 1.1 section in `native/MAC-RUNBOOK.md` asks for the numbers
+that would correct the box.
+

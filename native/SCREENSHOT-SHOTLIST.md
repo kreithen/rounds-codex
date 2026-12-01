@@ -91,7 +91,9 @@ layout as a phone, which is the point: the app looks right with the phone shut.
 
 **Inner display, open — shoot it the way it unfolds, which is LANDSCAPE.** Opened like a book from
 the closed position the display is wider than it is tall, and that is where the app differs most
-from a phone. Held the other way it is three cards across; this way it is four.
+from a phone: the tab bar is a rail down the left side and the logo block is gone, so the height
+goes to the content. Held the other way it has the ordinary tab bar along the bottom. Three cards
+across either way.
 *(That it unfolds to landscape is my reading of Apple's numbers, not something Apple says in so many
 words: the open display's long side, 951 pt, is about twice the closed display's width, 466, and its
 short side matches the closed display's height. You will see which way it opens the moment you run
@@ -99,11 +101,11 @@ the simulator — if I have it backwards, swap the two orientations and nothing 
 
 | # | screen | why it is in this set |
 |---|---|---|
-| D1 | The Library, scrolled so the first two rows of cards are in view | Four cards across where a phone shows two. Scroll down first — at the top of the page the logo and the search field fill the screen and the cards are below the fold. |
-| D2 | A gallery grid (Heart Failure → Illustrations) | Four pages across. |
+| D1 | The Library, at the top of the page | The side rail, and three conditions on screen without scrolling. This is the frame that shows the app was built for the display, so it goes first. (Before v152 there was no complete card in view here.) |
+| D2 | A gallery grid (Heart Failure → Illustrations) | **Four pages across, and no rail.** A gallery hides the tab bar on every device, so here it takes the rail's width back and uses the whole display. Do not read the missing rail as a fault — the same is true of a quiz. |
 | D3 | One illustration open in the viewer | The page uses the full height of the display. |
 | D4 | A condition page (Heart Failure, Medical mode) | The reading column, with room either side. Honest, and less striking than D1–D3 — put it fourth. |
-| D5–D8 | Quiz, USMLE item, a calculator, Clinical Updates | As the iPhone set. |
+| D5–D8 | Quiz, USMLE item, a calculator, Clinical Updates | As the iPhone set. The quiz has no tab bar either, and sits centred across the full width. |
 
 **Check before shooting, because these are the two ways the set can be wrong:**
 

@@ -397,17 +397,18 @@ phone. Deferred deliberately; does not affect review or a US release.
 >
 > | item | state on 2026-12-01 |
 > |---|---|
-> | **iPhone Duo** | ✅ web side built and guarded (v151 + the payload's safe-area step). ⚠ **Never run on WebKit or the Duo simulator** — step 4 of the runbook is the proof. |
+> | **iPhone Duo** | ✅ web side built, guarded and **live** (v151 the tiers and the review link, v152 the side rail for the unfolded display — both deployed 2026-12-01) plus the payload's safe-area step. ⚠ **Never run on WebKit or the Duo simulator** — step 4 of the runbook is the proof. |
 > | **Universal Links entitlement** | ✅ **in the Xcode project now**, on branch `claude/ios-large-screen-layout-6n2sur` of `kreithen/rounds-codex-native`, byte-identical to the reference copy. `verify_universal_links.js` reads the project's file and fails on the one 1.0 shipped. |
 > | **Version** | ✅ 1.1 (5) set in `project.pbxproj`. |
-> | **"Leave us a review"** | ✅ web v151. Opens the App Store's write-review sheet; needs one tap on a real phone. |
+> | **"Leave us a review"** | ✅ web v151, live. Opens the App Store's write-review sheet; needs one tap on a real phone. |
 > | **iPad sidebar, two panes, full-size viewer** | ✅ in the payload. ⚠ and a bug in them is fixed: the app builds stretched the sidebar to twice its height (see `CLAUDE.md`). |
 > | **App icon** | ❌ **NOT a defect — the September entry below was wrong.** The icon in the project has a complete ring. Left alone; see the corrected item. |
 > | **What's New, Duo screenshots, iPad screenshots** | ✅ drafted: `app-store-submission-draft.md`, `native/SCREENSHOT-SHOTLIST.md`. |
 > | **Capacitor** | unchanged, 8.5.0. The project already has the scene life cycle the new SDK requires. |
 >
-> **Payload built and verified 2026-12-01 from v151: `preflight.sh ios` 16 passed, 0 failed,
-> 0 skipped**, 826.2 MB.
+> **Payload built and verified 2026-12-01 from the LIVE v152 tree (`rounds-codex-app` `72c0bca`):
+> `preflight.sh ios` 16 passed, 0 failed, 0 skipped**, 826.3 MB (826.25 — on the rounding edge, so
+> a build on the Mac may print 826.2; v151's did). `verify_safe_area.js` on it: 1,203 checks, 0 failed.
 >
 > ---
 >

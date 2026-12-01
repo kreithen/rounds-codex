@@ -65,7 +65,10 @@
  *   F  SCROLLED, a pinned header's contents are still below the top strip. Sticky bars pin to the
  *      scrollport, which ignores the padding that protected them at rest -- reported from a device
  *      on the quiz screen in August.
- *   G  the sidebar (1180px and up) hugs its buttons. This is failure 1 above.
+ *   G  the sidebar hugs its buttons, and the page starts after it. This is failure 1 above. It
+ *      applies wherever the bar is a rail: 1180px and up, and since v152 the wide-and-short tier
+ *      as well, which is the unfolded iPhone Duo -- so two of the MODEL devices below exercise it
+ *      with a strip down either side of the display.
  *   H  the overlays -- gallery viewer, NCLEX, the medical disclaimer -- keep their own contents
  *      inside the safe rectangle. They are position:fixed;inset:0, so nothing on <body> reaches
  *      them and each needs its own rule.
@@ -94,8 +97,9 @@
  * WHAT THIS CANNOT SHOW. Whether WKWebView on an iPhone Duo reports the side strip through env()
  * at all, and what the numbers are. There is no iOS, no WebKit and no Duo simulator in a session.
  * If it reports 0 while still drawing under the strip, this suite stays green and the app is
- * wrong; native/MAC-RUNBOOK.md has the three-line check to run in Safari's Web Inspector against
- * the simulator, and what to do if it reads 0.
+ * wrong; step 4 of the 1.1 section in native/MAC-RUNBOOK.md is the check -- rcSafeArea(), typed in
+ * Safari's Web Inspector against the simulator in each of four postures -- and what to do if it
+ * reads 0.
  *
  * Own sim on 8981. A payload only: the block it checks is written by the payload chain.
  */
@@ -329,6 +333,11 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
         const n = document.querySelector('.nav'); const nr = n ? n.getBoundingClientRect() : null;
         const btn = n ? [...n.querySelectorAll('button')].map(b => b.getBoundingClientRect()) : [];
         return { sw: document.documentElement.scrollWidth, iw: innerWidth,
+          appL: (document.querySelector('.app') || document.body).getBoundingClientRect().left,
+          appR: (document.querySelector('.app') || document.body).getBoundingClientRect().right,
+          /* the wide-and-short tier: a rail's gutter reserved on <body>, below Level 2's width */
+          shortWide: parseFloat(getComputedStyle(document.body).paddingLeft) >= 200 && innerWidth < 1180,
+          navHidden: !!n && getComputedStyle(n).display === 'none',
           nav: nr && getComputedStyle(n).display !== 'none' ? { x0: nr.left, x1: nr.right, y0: nr.top, y1: nr.bottom,
             dir: getComputedStyle(n).flexDirection, lastBtn: btn.length ? Math.max(...btn.map(b => b.bottom)) : null,
             firstBtn: btn.length ? Math.min(...btn.map(b => b.top)) : null } : null };
@@ -351,7 +360,21 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
           ok(Math.abs(slackBelow - slackAbove) <= 2 && slackBelow <= 16,
              `${name} / ${view}: G the sidebar hugs its buttons`,
              `${Math.round(slackAbove)}px above the first, ${Math.round(slackBelow)}px below the last, rail ${Math.round(n.y1 - n.y0)}px tall`);
+          /* A rail is only a rail if the page starts after it. The web tree reserves 200px on
+             <body> for it; this block's own body rule comes later and, unscoped, would take that
+             back -- which is the collision the 1180px and wide-and-short sections exist for. */
+          ok(m.appL >= n.x1 + 8, `${name} / ${view}: G the content starts after the sidebar`,
+             `rail ends at ${Math.round(n.x1)}, content starts at ${Math.round(m.appL)}`);
         }
+      }
+
+      /* In the wide-and-short tier a screen that hides its tab bar gets the rail's 200px back,
+         and with an inset down one side "back" has to mean centred in the SAFE width, not in the
+         window. The web guard checks this with no insets; this is the same thing with them. */
+      if (m.shortWide && m.navHidden) {
+        const gl = m.appL - safe.x0, gr = safe.x1 - m.appR;
+        ok(Math.abs(gl - gr) <= 1.5 && gl >= -0.75, `${name} / ${view}: G no tab bar, so no gutter -- the content is centred in the safe width`,
+           `${Math.round(gl)}px left, ${Math.round(gr)}px right`);
       }
 
       /* F: scrolled. Only meaningful where the page is long enough to scroll. */
@@ -575,7 +598,8 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
   } else {
     console.log('The iPhone Duo rows are a MODEL: Apple publishes no inset values. What this proves is that the');
     console.log('layout follows whatever insets it is given, on either side. Read the real ones off the');
-    console.log('simulator before archiving -- native/MAC-RUNBOOK.md has the three lines.');
+    console.log('simulator before archiving -- step 4 of the 1.1 section in native/MAC-RUNBOOK.md: rcSafeArea(),');
+    console.log('in each of four postures.');
   }
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

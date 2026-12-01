@@ -135,7 +135,9 @@ else
   run "review link"           node "$HERE/verify_review_link.js" "$TREE"
   # The tiers start at 600 and 900 (lower_layout_breakpoints.js, v151), which is what gives an
   # unfolded iPhone Duo -- about 669pt wide, 951 turned -- a layout instead of a phone column with
-  # dead space beside it. Own sims on 8991/8992. Includes a fold in the middle of a session. Like
+  # dead space beside it. Since v152 it also owns the wide-and-short tier (add_short_wide_rail.js):
+  # the side rail in a window about 951 x 669, and the nine shapes that prove the box has edges.
+  # Own sims on 8991/8992. Includes a fold in the middle of a session. Like
   # Levels 1 and 2 its "nothing else moved" sub-check needs --before <unpatched tree> and reports
   # itself as SKIP here; run it by hand whenever a breakpoint is touched (about four minutes).
   run "layout tiers"          node "$HERE/verify_layout_tiers.js" "$TREE"

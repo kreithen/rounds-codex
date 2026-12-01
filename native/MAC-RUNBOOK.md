@@ -33,7 +33,7 @@ a pasted block leaves its last line un-run.
 
 | | |
 |---|---|
-| **iPhone Duo** | Built with Xcode 27.1, the app gets the whole of both displays and keeps clear of the strip down the side where the clock and camera sit. Unfolded it lays out for the width it is given instead of showing a phone column. |
+| **iPhone Duo** | Built with Xcode 27.1, the app gets the whole of both displays and keeps clear of the strip down the side where the clock and camera sit. Unfolded it lays out for the width it is given instead of showing a phone column, and as it unfolds the tab bar moves to a rail down the side so the height goes to content. |
 | **iPad** | First build to carry the sidebar and the two panes (web v146/v147), and the full-size gallery viewer (v149). |
 | **"Leave us a review"** | Opens the App Store on the review sheet. In 1.0 it shows a message saying the app is not in the store yet. |
 | **Shared links** | Open in the app. In 1.0 they open Safari: the project claimed the wrong host. |
@@ -66,8 +66,9 @@ this is from memory. Quotations are Apple's.
   if the Mac is too old it says so there, before you download 15 GB.
 - **Node 22 or newer** — `node -v`. Capacitor 8's CLI refuses older. (Step 0 below says 18; that was
   true of Capacitor 7.)
-- **The website must be at v151 first.** The payload is built from `rounds-codex-app`, so the
+- **The website must be at v152 first.** The payload is built from `rounds-codex-app`, so the
   review-link fix and the unfolded layout have to be deployed before they can be in the app.
+  (v151 went live on 2026-12-01; v152 adds the side rail for the unfolded display.)
 
 ## 1. Get the three repos current
 
@@ -97,7 +98,8 @@ git pull
 cat version.txt
 ```
 
-**It must say `v151` or later.** If it says v150, the deploy has not happened — stop and tell me.
+**It must say `v152` or later.** If it says v150 or v151, the Mac's copy is behind — run `git pull`
+again, and if it still does, stop and tell me.
 
 ```sh
 cd ~/rounds-codex-ios
@@ -146,9 +148,13 @@ node scripts/build_native_payload.js ../rounds-codex-app /tmp/rc-payload --platf
 tail -6 /tmp/build.log
 ```
 
-Expect `PAYLOAD : 826.2 MB`. Then four greps. **Run them — build 2 of 1.0 went to App Store Connect
-without the safe-area fix because the Mac's clone had not been pulled, and every command had looked
-like it worked.**
+Expect `PAYLOAD : 826.3 MB` — **or `826.2`; either is right.** The true figure is 826.25, exactly
+on the rounding edge, so a few bytes move the last digit (measured here on 2026-12-01 from the live
+v152 tree: 866,386,646 bytes in 2,456 files). Anything further off than that is not right: stop
+and send me the six lines.
+
+Then five greps. **Run them — build 2 of 1.0 went to App Store Connect without the safe-area fix
+because the Mac's clone had not been pulled, and every command had looked like it worked.**
 
 ```sh
 grep -c 'id="rc-safe-area-js"' /tmp/rc-payload/index.html
@@ -162,9 +168,14 @@ grep -c "reaches the App Store" /tmp/rc-payload/index.html
 ```sh
 grep -c "@media (min-width:600px)" /tmp/rc-payload/index.html
 ```
+```sh
+grep -c "max-height:720px" /tmp/rc-payload/index.html
+```
 
-Expect **1, 2, 0, 5**. A `0` on the first means the build repo is not on the branch above; a `0` on
-the second, or anything but `0` on the third, means the web clone is not at v151.
+Expect **1, 2, 0, 5, 2**. A `0` on the first means the build repo is not on the branch above; a `0`
+on the second, or anything but `0` on the third, means the web clone is not at v151; and the last
+one is the side rail — `2` means both halves are there (the website's rule and the app build's
+restatement of it with the insets), `1` means the build repo is behind, `0` means the web clone is.
 
 ## 3. Into the project
 
@@ -227,8 +238,19 @@ minus it, `rulesShifted` equals `rulesFound`. Open, held so it is taller than wi
   and it is the visible proof the narrow-screen rules are firing.
 - **Fold and unfold while a condition is open.** You should stay on that condition, and the layout
   should follow at once.
-- **Open:** the library is three cards across upright and four across the other way; a condition is
-  a centred reading column.
+- **Open, as it unfolds:** the tab bar is a **rail down the left side**, the library has no logo
+  block, and three condition cards are on screen without scrolling. A condition is a centred
+  reading column beside the rail.
+- **Open, as it unfolds, in a quiz, a gallery or a review session: there is NO rail, and that is
+  correct.** Those three screens hide the tab bar on every device — a phone too — so here they take
+  the rail's width back: the quiz sits in the middle of the display and a gallery is four pages
+  across. If one of them is pushed to the right with an empty band down the left, that is the
+  fault; tell me which.
+- **Open, held upright:** the ordinary tab bar along the bottom, three cards across.
+- **If the tab bar stays at the bottom when it unfolds**, the open display is not the shape I
+  modelled. The rail switches on for a window 900–1023 points wide and 500–720 tall; `rcSafeArea()`
+  gives the width, and `innerHeight` typed in the same console gives the height. Send me both —
+  it is a one-line change to the box, and nothing is broken in the meantime.
 
 **If something is wrong, which of two things it is:**
 

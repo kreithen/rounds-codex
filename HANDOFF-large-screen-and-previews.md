@@ -100,7 +100,8 @@ Same branch, three months later. **`CLAUDE.md` has the section ("iPhone Duo and 
 
 | | state |
 |---|---|
-| **web v151** — review link, tiers at 600/900 | built in the local clone of `rounds-codex-app`, every guard green, **held for the physician's go-ahead** (a deploy is theirs to approve) |
+| **web v151** — review link, tiers at 600/900 | **live 2026-12-01** (`c7114d7`), approved by the physician; served 58s after the push, bytes md5-identical |
+| **web v152** — the side rail when a Duo is opened | the physician chose it from a mock-up ("Duo-shaped windows only"); see `app-integration-queue.md` for its deploy record |
 | **the payload's safe-area step** — side insets, the stretched sidebar | in this repo; reaches an app at its next build |
 | **the Xcode project** — 1.1 (5), the Universal Links entitlement | branch `claude/ios-large-screen-layout-6n2sur` of `kreithen/rounds-codex-native` |
 | **the Mac** — Xcode 27.1, the Duo simulator, the archive, the screenshots | the physician's, and step 4 of the runbook is the first time any of this runs on WebKit |

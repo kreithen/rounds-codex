@@ -1293,7 +1293,7 @@ sizes or insets — these are divisions by 3, not quotations):
 | | points | what the app does there |
 |---|---|---|
 | **outer display** (closed) | ~466 × 678 | a strip down one side holds the clock, camera and bars; ~382 usable. The phone layout. |
-| **inner, as it unfolds** | ~951 × 669 | the strip stays on the side. 880 container, four cards across, 520 reading column. |
+| **inner, as it unfolds** | ~951 × 669 | the strip stays on the side. **The tab bar becomes a side rail** (v152), three cards across, three of them on screen without scrolling, 520 reading column. |
 | **inner, held upright** | ~669 × 951 | ordinary top and bottom bars. Fluid container, three cards across. |
 
 - **The SDK decides compatibility, not a setting.** *"Apps built with the iOS 27.1 SDK or later are
@@ -1307,7 +1307,8 @@ sizes or insets — these are divisions by 3, not quotations):
   2007 × 2853 / 2853 × 2007 inner) puts it on the product page. From April 2027 every upload needs
   the iOS 27 SDK and Duo screenshots become required for 27.1 builds.
 
-**Three pieces of work. Two are in the web tree (v151), one is in the payload chain only.**
+**Four pieces of work. Three are in the web tree (v151 and v152, both LIVE 2026-12-01), one is in
+the payload chain only.**
 
 1. **`scripts/fix_review_link.js` — "Leave us a review" had never opened a store.** Installed
    2026-08-01 with `var RC_REVIEW_URL=''` and a toast saying the app was not in the store yet; both
@@ -1332,9 +1333,37 @@ sizes or insets — these are divisions by 3, not quotations):
    The rail (1024) and the two panes (1180) are untouched — neither fits in 951.
    `verify_layout_tiers.js --before <v150>`: pixel-identical at 11 widths × 17 screens outside the
    two bands, and it proves the comparison can see a difference at 669 and 951.
-3. **`scripts/add_safe_area.js` — left and right, and a bug it had been causing.** Runs in the
+3. **`scripts/add_short_wide_rail.js` (v152) — in a window that is WIDE AND SHORT the tab bar is
+   the side rail and the library drops its logo block.** The unfolded Duo is ~951 × 669; with the
+   bar along the bottom the first card started at 610px and **not one was completely visible**.
+   Now 464px and three. Apple moves its own bars to the side on this device for the same reason.
+   **The physician chose the scope from a mock-up: "Duo-shaped windows only"** — so the tier is a
+   BOX, `900–1023 wide × 500–720 tall`, and the edges are the feature: an iPhone on its side
+   (956 × 440) and every iPad are untouched. It stops at 1023 because from 1024 the condition page
+   has a rail of its own and the two cannot share the width. **The rail's rules are copied out of
+   Level 2's shipped stylesheet by the patcher**, not retyped, and the guard compares the two rails'
+   computed styles. No JavaScript: Level 2's script decides when there are two panes, and this tier
+   has one. **The media query is written in ONE place** (that patcher); `add_safe_area.js` and the
+   guard read it back out of the tree.
+   **The quiz, a gallery and the review session hide the tab bar (`IMMERSIVE` in the app), and the
+   first build of this tier left them with the rail's empty 200px down the left** — in the app
+   build, with the strip modelled at 84px, the quiz sat 274/73 off-centre and a gallery was 667px
+   and three across. The gutter is reserved on `<body>`, which cannot see which view is showing.
+   **It was not in the mock-up the physician approved and no assertion caught it; the first real
+   screenshots did** — so render the built thing, not only the picture it was approved from. Those
+   views now take the 200px back (`margin-left:-200px;width:calc(100% + 200px)`): quiz 174/173,
+   gallery 867px and four across. The view names are read from the app's own `IMMERSIVE` array and
+   the guard asserts the OUTCOME for every screen where the bar is hidden, so a fourth such screen
+   fails a test instead of shipping with a gutter. **Calibrated the way every guard here must be:**
+   run against a copy of the live tree with that one rule removed, exactly those two checks fail.
+   **Level 2 has the same gutter on those three screens above 1180px, and it was left alone** —
+   shipped since September on displays where 200px does not cost a column, and not what was asked.
+4. **`scripts/add_safe_area.js` — left and right, and a bug it had been causing.** Runs in the
    payload chain only, so **the payload has one more stylesheet than the web tree and its own
    cascade**. Guarded by `verify_safe_area.js` (payload only; in `preflight.sh ios|android`).
+   It restates the wide-and-short rail with the insets added, under the tier's own query, for the
+   same reason it restates Level 2's — and removing that restatement from a payload makes the guard
+   fail on the unfolded Duo exactly as the iPad sidebar did (tested, not assumed).
 
 **Four traps from the safe-area work, each of which cost a wrong first answer:**
 
@@ -1390,9 +1419,10 @@ a case that may not exist.
 - **The partly-folded posture is not handled.** Native apps get `ReservedRegion`; nothing
   equivalent is verified for a web view.
 - **The unfolded display's natural orientation is LANDSCAPE** — my reading of Apple's sizes, not
-  Apple's words. There the library shows no complete card above the fold (the logo block and the
-  tab bar eat 669pt). A side rail for wide-and-short windows fixes it (mock-up shown to the
-  physician 2026-12-01); it changes navigation, so it is their decision and is NOT built.
+  Apple's words (951 is about twice the closed width, 669 matches the closed height). That shape is
+  what the v152 rail is for. **If the real window is outside 900–1023 × 500–720 the rail simply
+  does not switch on** and the app shows v151's layout, which works; the runbook asks for
+  `rcSafeArea()` and `innerHeight` so the box can be corrected from a real number.
 - **Android gets all of this at its next build** — same chain, same bytes — including the sidebar
   fix it needs today. **And an inconsistency seen in passing, not investigated:** the Android
   manifest's App Links filter claims `roundscodex.com`, while `assetlinks.json` is on

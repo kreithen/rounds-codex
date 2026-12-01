@@ -241,6 +241,39 @@ for (const [what, re] of EXPECT) {
 }
 if (bad) process.exit(1);
 
+/* ---- the wide-and-short tier (add_short_wide_rail.js, web v152) ---------------------------------
+ * In a window about 951 x 669 -- an iPhone Duo, opened -- the web tree turns the tab bar into the
+ * side rail under a media query of its own. Three of this block's unscoped rules would out-rank
+ * that tier exactly as they out-ranked Level 2's: `.nav{bottom:...}`, `.nav{left:...;width:...}`
+ * and `body{padding-left:...}`. So the rail is restated here, under THE SAME QUERY, with the insets
+ * added.
+ * The query is READ OUT OF THE TREE, not kept as a second copy: there is one place it is written
+ * (add_short_wide_rail.js) and a copy here would be a breakpoint that can drift from the layout it
+ * is supposed to be protecting. A tree without the tier gets no section, which is correct. */
+const SW_QUERY = (() => {
+  const m = s.match(/<style id="rc-short-wide">[\s\S]*?\n(@media [^{\n]+)\{/);
+  if (!m) return null;
+  const q = m[1].trim();
+  /* It must be a query this file can restate blind. Anything else is a design change that needs
+     reading, not a string to be interpolated into a stylesheet. */
+  if (!/^@media \(min-width:\d+px\) and \(max-width:[\d.]+px\) and \(min-height:\d+px\) and \(max-height:\d+px\)$/.test(q)) {
+    console.error('FAIL: the rc-short-wide tier has a media query this script does not recognise:\n      ' + q);
+    process.exit(1);
+  }
+  return q;
+})();
+const SHORT_WIDE = SW_QUERY ? `
+/* ---- THE SIDE RAIL IN A WIDE, SHORT WINDOW ------------------------------------------------- */
+/* The web tree's rc-short-wide tier, restated with the insets. Same reason as the 1180px section
+   above: the unscoped .nav and body rules in this block come later in the cascade and would
+   otherwise put a bottom, a centred left and a full width back on the rail. The query is copied
+   from the tier itself by scripts/add_safe_area.js. */
+${SW_QUERY}{
+  body{padding-left:calc(200px + env(safe-area-inset-left));}
+  .nav{left:calc(16px + env(safe-area-inset-left));width:168px;bottom:auto;}
+}
+` : '';
+
 const BLOCK = `<style id="${MARK}">
 /* Full-screen insets. env() is 0 wherever there is no inset, so this is inert on the web.
    Added by scripts/add_safe_area.js -- see that file for why it is a block and not a set of edits,
@@ -345,7 +378,7 @@ body .rc-gate-card{max-height:calc(88vh - env(safe-area-inset-top) - env(safe-ar
   .app[data-pane="two"] > #screen .ahead{padding-top:14px;}
   .app[data-pane="two"] > #screen .rxletter{top:0;}
 }
-</style>`;
+${SHORT_WIDE}</style>`;
 
 /* The narrow-screen media queries read the viewport; with an inset down one side the viewport is
    wider than the space there is to draw in. See point 3 of the 2026-12-01 note in the header.
@@ -461,6 +494,7 @@ fs.writeFileSync(FILE, s);
 console.log('--- add_safe_area.js ---');
 for (const [what] of EXPECT) console.log(`  ok    ${what}`);
 console.log(`  inset rules and the threshold-shifting script appended before </head>`);
+console.log(SW_QUERY ? `  wide-and-short tier restated with insets: ${SW_QUERY}` : '  (this tree has no rc-short-wide tier -- nothing to restate)');
 console.log(`index.html: ${before} -> ${s.length} bytes (+${s.length - before})`);
 console.log('');
 if (PLATFORM !== 'android') {

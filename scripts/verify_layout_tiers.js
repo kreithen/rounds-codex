@@ -6,7 +6,7 @@
  * 951 in landscape) gets a layout instead of a phone column with dead space beside it.
  *
  * RUN IT AGAINST THE PRE-FIX TREE AND IT FAILS: at 669 the container is 468 with 101px of nothing
- * on each side, and at 951 it is 680 with 135. Eleven of the checks below fail on v150.
+ * on each side, and at 951 it is 680 with 135. Thirteen of checks 1-8 fail on v150.
  *
  * WHAT IT CHECKS, AND WHY EACH ONE IS HERE
  *
@@ -36,6 +36,44 @@
  *      A comparison that reports "identical" for everything is a comparison of nothing.
  *   9  Zero page errors.
  *
+ * AND, SINCE v152, THE WIDE-AND-SHORT TIER (scripts/add_short_wide_rail.js). An iPhone Duo opened
+ * like a book is about 951 x 669, and with the tab bar along the bottom the library showed no
+ * complete condition card there. In a window 900-1023 wide and 500-720 tall the bar becomes the
+ * side rail and the library drops its logo block. Checked here:
+ *
+ *   10  THE BOX, on nine window shapes: three inside it and six just outside, one pixel past each
+ *       edge. The physician chose "Duo-shaped windows only", so the edges ARE the feature: an
+ *       iPhone on its side (956 x 440) and a tall window of the same width (951 x 951) must be
+ *       exactly as they were.
+ *   11  WHAT IT IS FOR, measured and not inferred from the rules: at 951 x 669 at least three
+ *       condition cards are completely visible, clear of the rail, where v151 shows none.
+ *   12  THE RAIL IS LEVEL 2's RAIL. Its rules are copied out of the 1180px stylesheet by the
+ *       patcher, and a copy is only the same until one side changes -- so the two rails' computed
+ *       styles are compared directly.
+ *   13  The content clears the rail, a condition is still a 520px column, nothing overflows.
+ *   14  THE SCREENS WITH NO TAB BAR GET THE RAIL'S 200px BACK. The quiz, a gallery and the review
+ *       session hide the bar, and the gutter is reserved on <body>, which cannot tell. The first
+ *       build of the tier left them with an empty gutter and their content 100px off-centre --
+ *       found in the first real screenshots, not by any check. So: on EVERY screen where the bar
+ *       is hidden, whichever those are, the content must sit centred in the window; and a gallery
+ *       must be four pages across, not three. Asserting the outcome rather than the list of views
+ *       is what makes a fourth immersive view fail here instead of shipping with a gutter.
+ *   The fold check (6) now passes THROUGH the tier: bar, bar, rail, bar, bar, with the stack intact.
+ *   And the before/after comparison (7-8) works out for itself what should have moved, from which
+ *   of the two changes each tree carries, so it is right against v150 and against v151.
+ *
+ * CALIBRATED 2026-12-01, each row measured with this file as it stands (55 checks):
+ *
+ *   v150  neither change                               28 fail -- the 13 above and 15 of the tier's
+ *   v151  the breakpoints, no tier                     14 fail -- the tier's (the bar is still along
+ *                                                                 the bottom at 951 x 669)
+ *   v152 with check 14's one rule taken out             2 fail -- a gallery three across, and the
+ *         (the tier's first build)                                quiz, gallery and review off-centre
+ *   v152                                                0 fail
+ *
+ * The third row is the one that matters most: check 14 was written AFTER the defect was seen in a
+ * screenshot, so it had never been watched failing until the rule was removed from a copy to make it.
+ *
  * Harness traps already handled, as in verify_large_screen.js: the disclaimer is dismissed, the
  * login wall is stepped around with a seeded session, motion is reduced and each view is given
  * time to settle, `library` is left out of the pixel comparison because its lazy images race, and
@@ -51,6 +89,19 @@ const ROOT = process.argv[2];
 if (!ROOT) { console.error('usage: verify_layout_tiers.js <site-root> [--before <unpatched-root>]'); process.exit(2); }
 const bAt = process.argv.indexOf('--before');
 const BEFORE = bAt > -1 ? process.argv[bAt + 1] : null;
+/* Which of the two layout changes a tree carries, read off its stylesheet. The before/after
+   comparison uses this to work out what SHOULD differ, so the same command is right whether the
+   older tree is v150 (neither), v151 (the tiers) or v152 (both). */
+const features = root => {
+  const h = require('fs').readFileSync(path.join(root, 'index.html'), 'utf8');
+  const q = (h.match(/<style id="rc-short-wide">[\s\S]*?\n(@media [^{\n]+)\{/) || [])[1] || null;
+  const n = k => q ? Number((q.match(new RegExp('\\(' + k + ':([\\d.]+)px\\)')) || [])[1]) : NaN;
+  return { tiers: /@media \(min-width:600px\)/.test(h),
+           box: q ? { w0: n('min-width'), w1: n('max-width'), h0: n('min-height'), h1: n('max-height'), query: q.trim() } : null };
+};
+const FEAT = features(ROOT), FEAT_B = BEFORE ? features(BEFORE) : null;
+const inBox = (f, W, H) => !!(f && f.box && W >= f.box.w0 && W <= f.box.w1 && H >= f.box.h0 && H <= f.box.h1);
+const inBand = W => (W >= 600 && W < 720) || (W >= 900 && W < 1024);
 
 let pw;
 try { pw = require(path.join(HERE, 'lib', 'pw.js')); } catch (e) { console.error(e.message); process.exit(2); }
@@ -68,11 +119,26 @@ const TIERS = [
   [720,  { app: 680, nav: 560, cards: 3, note: 'the 680 cap, where the tier used to begin' }],
   [899,  { app: 680, nav: 560, cards: 3, note: 'the last width of the 680 tier' }],
   [900,  { app: 880, nav: 560, cards: 4, note: 'the first width an 880 container fits in' }],
-  [951,  { app: 880, nav: 560, cards: 4, note: 'iPhone Duo, open, landscape' }],
+  [951,  { app: 880, nav: 560, cards: 4, note: 'a 951px window that is TALL -- the unfolded Duo is 951 x 669 and has its own tier, below' }],
   [1024, { app: 880, nav: 560, cards: 4, note: 'unchanged: iPad 13-inch portrait' }],
 ];
-const SAME_WIDTHS = [320, 375, 390, 430, 599, 720, 834, 899, 1024, 1180, 1366];
-const MOVED_WIDTHS = [669, 951];
+/* Window shapes for the before/after comparison. Tall ones first (the tiers are about width), then
+   the short ones round the wide-and-short box. Which of them should differ is computed, not listed. */
+const SHAPES = [[320, 951], [375, 951], [390, 951], [430, 951], [599, 951], [669, 951], [720, 951], [834, 951], [899, 951],
+                [951, 951], [1024, 951], [1180, 951], [1366, 951],
+                [951, 669], [900, 500], [1023, 720], [956, 440], [899, 669], [1024, 669]];
+/* The box, from outside: one pixel past each edge, and the two real devices it must not touch. */
+const BOX_SHAPES = [
+  [951, 669,  'iPhone Duo, open'],
+  [900, 500,  'the smallest window in the box'],
+  [1023, 720, 'the largest'],
+  [951, 951,  'the same width, tall'],
+  [956, 440,  'an iPhone 17 Pro Max on its side'],
+  [899, 669,  'one pixel too narrow'],
+  [1024, 669, 'one pixel too wide -- the condition page has a rail of its own from here'],
+  [951, 721,  'one pixel too tall'],
+  [951, 499,  'one pixel too short'],
+];
 const VIEWS = ['detail', 'quiz', 'gallery', 'galleries', 'rx', 'rxdrug', 'calc', 'calcone', 'res', 'resspec', 'clinupd', 'or', 'about', 'account', 'terms', 'privacy', 'review'];
 
 function portFree(port) {
@@ -245,8 +311,9 @@ const ok = (good, what, detail) => {
           if (b && th) thumb = Math.abs(b.offsetLeft - (parseFloat(th.style.left) || 0)) <= 1 && Math.abs(b.offsetWidth - (parseFloat(th.style.width) || 0)) <= 1; }
         return { app: Math.round(document.querySelector('.app').getBoundingClientRect().width),
                  top: stack[stack.length - 1].v + ':' + stack[stack.length - 1].id, depth: stack.length, thumb,
+                 nav: getComputedStyle(document.querySelector('.nav')).flexDirection,
                  sw: document.documentElement.scrollWidth, iw: innerWidth }; });
-      const steps = [[466, 678, 466, 'closed'], [669, 951, 520, 'open, portrait'], [951, 669, 520, 'open, landscape'], [669, 951, 520, 'open, portrait again'], [466, 678, 466, 'closed again']];
+      const steps = [[466, 678, 466, 'closed'], [669, 951, 520, 'open, upright'], [951, 669, 520, 'open, as it unfolds'], [669, 951, 520, 'open, upright again'], [466, 678, 466, 'closed again']];
       const first = await read();
       const trail = [];
       let good = true;
@@ -254,9 +321,13 @@ const ok = (good, what, detail) => {
         await page.setViewportSize({ width: w, height: h });
         await page.waitForTimeout(650);
         const m = await read();
-        const stepOk = m.app === wantApp && m.top === first.top && m.depth === first.depth && m.thumb !== false && m.sw <= m.iw + 0.5;
+        /* The bar must be a rail exactly while the window is in the box, and a bar again the
+           moment it leaves -- nothing here is script, so nothing can be left behind, and this is
+           the assertion that says so. */
+        const wantNav = inBox(FEAT, w, h) ? 'column' : 'row';
+        const stepOk = m.app === wantApp && m.top === first.top && m.depth === first.depth && m.thumb !== false && m.sw <= m.iw + 0.5 && m.nav === wantNav;
         if (!stepOk) good = false;
-        trail.push(`${label} ${m.app}${stepOk ? '' : ' <- ' + JSON.stringify(m)}`);
+        trail.push(`${label} ${m.app}/${m.nav === 'column' ? 'rail' : 'bar'}${stepOk ? '' : ' <- ' + JSON.stringify(m)}`);
       }
       ok(good, 'a fold mid-session: the layout follows, the page and the stack do not change', trail.join(' -> '));
       /* and a list screen across the same fold: the cards must re-flow both ways */
@@ -266,20 +337,98 @@ const ok = (good, what, detail) => {
         await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500);
         cols.push(await page.evaluate(() => getComputedStyle(document.querySelector('.grid')).gridTemplateColumns.split(' ').length));
       }
-      ok(cols.join(',') === '2,3,4,2', 'a fold mid-session: the library goes 2 -> 3 -> 4 -> 2 cards across', cols.join(','));
+      /* Open as it unfolds: three across beside the rail (v152), four across with no rail (v151). */
+      const wantCols = inBox(FEAT, 951, 669) ? '2,3,3,2' : '2,3,4,2';
+      ok(cols.join(',') === wantCols, `a fold mid-session: the library goes ${wantCols.split(',').join(' -> ')} cards across`, cols.join(','));
       allErrs.push(...errs.map(e => `fold: ${e}`));
       await ctx.close();
     }
 
+    /* ---- 10-13: the wide-and-short tier --------------------------------------------------------- */
+    {
+      ok(!!FEAT.box, 'the wide-and-short tier is installed', FEAT.box ? FEAT.box.query : 'no rc-short-wide stylesheet in this tree');
+      const libState = page => page.evaluate(() => {
+        const n = document.querySelector('.nav'), nr = n.getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect();
+        const hero = document.querySelector('#screen .hero'), pad = document.querySelector('#screen .pad');
+        const cards = [...document.querySelectorAll('#screen .card')];
+        const clear = r => !(nr.top < r.bottom && nr.bottom > r.top && nr.left < r.right && nr.right > r.left);
+        const full = cards.filter(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && clear(r); }).length;
+        const cs = getComputedStyle(n), b = n.querySelector('button'), bs = b ? getComputedStyle(b) : null;
+        return { dir: cs.flexDirection, navL: Math.round(nr.left), navR: Math.round(nr.right), navH: Math.round(nr.height),
+                 appL: Math.round(a.left), appW: Math.round(a.width), hero: hero ? getComputedStyle(hero).display : null,
+                 padB: pad ? getComputedStyle(pad).paddingBottom : null, full,
+                 first: cards[0] ? Math.round(cards[0].getBoundingClientRect().top) : null,
+                 rail: [cs.width, cs.flexDirection, cs.gap, cs.padding, cs.borderRadius, bs && bs.padding, bs && bs.fontSize, bs && bs.flexDirection, bs && bs.gap].join(' | '),
+                 sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+
+      /* 10: the box */
+      for (const [W, H, note] of BOX_SHAPES) {
+        const { ctx, page, errs } = await openApp(PORT, W, H);
+        await show(page, 'library');
+        const m = await libState(page);
+        const want = inBox(FEAT, W, H);
+        const isRail = m.dir === 'column' && m.hero === 'none' && m.padB === '40px' && m.appL >= 200;
+        const isBar = m.dir === 'row' && m.hero !== 'none' && m.padB === '112px';
+        ok(FEAT.box ? (want ? isRail : isBar) : false,
+           `${W} x ${H}: ${FEAT.box ? (want ? 'side rail, no logo block' : 'unchanged -- tab bar along the bottom') : 'tier missing'}`,
+           `${m.dir === 'column' ? 'rail' : 'bar'}, logo ${m.hero}, .pad ${m.padB}   (${note})`);
+        allErrs.push(...errs.map(e => `${W}x${H}: ${e}`));
+        await ctx.close();
+      }
+
+      /* 11-13: the shape it exists for */
+      {
+        const { ctx, page, errs } = await openApp(PORT, 951, 669);
+        await show(page, 'library');
+        const m = await libState(page);
+        ok(m.full >= 3, '951 x 669: at least three condition cards are completely visible', `${m.full} (the first starts at ${m.first}px of 669)`);
+        ok(m.dir === 'column' && m.appL >= m.navR + 8 && m.sw <= m.iw + 0.5, '951 x 669: the content clears the rail and nothing overflows',
+           `rail ${m.navL}..${m.navR}, content from ${m.appL}, ${m.appW} wide, ${m.sw}/${m.iw}`);
+        await show(page, 'detail');
+        const d = await page.evaluate(() => { const a = document.querySelector('.app').getBoundingClientRect(), n = document.querySelector('.nav').getBoundingClientRect();
+          return { w: Math.round(a.width), l: Math.round(a.left), navR: Math.round(n.right), sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+        ok(d.w === 520 && d.l >= d.navR + 8 && d.sw <= d.iw + 0.5, '951 x 669: a condition is still a 520px reading column, clear of the rail',
+           `.app ${d.w} from ${d.l}, rail ends at ${d.navR}`);
+        /* 12: against the rail Level 2 builds at 1180px */
+        const big = await openApp(PORT, 1366, 900);
+        await show(big.page, 'library');
+        const l2 = await libState(big.page);
+        ok(m.rail === l2.rail && m.navH === l2.navH, '951 x 669: the rail is the same rail an iPad gets',
+           m.rail === l2.rail ? `${m.navH}px tall, ${m.rail.split(' | ')[0]} wide` : `${m.rail}   vs   ${l2.rail}`);
+        /* 14: every screen that hides the bar */
+        const offCentre = [], seen = [];
+        for (const v of [...new Set(['quiz', 'gallery', 'review'].concat(VIEWS))]) {
+          await show(page, v);
+          const g = await page.evaluate(() => { const n = document.querySelector('.nav'), a = document.querySelector('.app').getBoundingClientRect();
+            const gg = document.querySelector('.ggrid');
+            return { hidden: getComputedStyle(n).display === 'none', l: Math.round(a.left), r: Math.round(innerWidth - a.right), w: Math.round(a.width),
+                     gg: gg ? getComputedStyle(gg).gridTemplateColumns.split(' ').length : null, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+          if (!g.hidden) continue;
+          if (!seen.includes(v)) seen.push(v);
+          if (Math.abs(g.l - g.r) > 1 || g.l < 0 || g.sw > g.iw + 0.5) offCentre.push(`${v}: ${g.l}px left, ${g.r}px right`);
+          if (v === 'gallery') ok(g.gg >= 4, '951 x 669: a gallery is four pages across', `.ggrid ${g.gg}, container ${g.w}px`);
+        }
+        ok(seen.length >= 3 && offCentre.length === 0, '951 x 669: every screen with no tab bar is centred in the window, with no empty gutter',
+           offCentre.length ? offCentre.join('; ') : `${seen.join(', ')}`);
+        allErrs.push(...errs.map(e => `tier: ${e}`), ...big.errs.map(e => `tier/1366: ${e}`));
+        await big.ctx.close(); await ctx.close();
+      }
+    }
+
     /* ---- 7-8: against the unpatched tree ------------------------------------------------------- */
     if (!BEFORE) {
-      ok(null, 'nothing outside the two bands moved', 'pass --before <unpatched-root>');
-      ok(null, 'the comparison can see a difference at 669 and 951', 'pass --before <unpatched-root>');
+      ok(null, 'nothing moved except where the layout was changed', 'pass --before <older-root>');
+      ok(null, 'the comparison can see a difference where it was', 'pass --before <older-root>');
     } else {
-      const differ = [], same = [];
-      const widths = SAME_WIDTHS.concat(MOVED_WIDTHS);
-      const one = async W => {
-        const A = await openApp(PORT_B, W), B = await openApp(PORT, W);
+      /* WHAT SHOULD DIFFER, worked out from what each tree carries rather than listed by hand:
+         the 600 and 900 tiers move every window whose WIDTH is in one of the two bands, at any
+         height; the wide-and-short tier moves every window inside its box. Anything else that
+         differs is a regression. */
+      const shouldMove = (W, H) => (FEAT.tiers !== FEAT_B.tiers && inBand(W)) || (inBox(FEAT, W, H) !== inBox(FEAT_B, W, H));
+      const stray = [], moved = [], silent = [];
+      const one = async ([W, H]) => {
+        const A = await openApp(PORT_B, W, H), B = await openApp(PORT, W, H);
+        const expect = shouldMove(W, H);
         let nDiff = 0;
         for (const v of VIEWS) {
           await show(A.page, v); await show(B.page, v);
@@ -288,35 +437,39 @@ const ok = (good, what, detail) => {
              mismatch is re-shown and re-read, and only one that survives three readings counts.
              Without this the full run failed about one time in two on a different screen each
              time (detail@1366 and quiz@1180 once, detail@1024 another) while every one of those
-             was identical when run alone. This does not hide a real change -- at 669 and 951, where
-             the layout DID change, all 17 and 7 screens still differ after the retries. */
+             was identical when run alone. This does not hide a real change -- where the layout
+             DID change, the screens still differ after the retries. */
           for (let t = 0; t < 2 && ga !== gb; t++) {
             await show(A.page, v); await show(B.page, v);
             ga = await settled(A.page); gb = await settled(B.page);
           }
           if (ga !== gb) {
             nDiff++;
-            if (SAME_WIDTHS.includes(W)) {
+            if (!expect) {
               const x = ga.split('|'), y = gb.split('|');
               let first = `${x.length} boxes vs ${y.length}`;
               for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) { first = `box ${i}: ${x[i]} vs ${y[i]}`; break; }
-              differ.push(`${v}@${W} (${first})`);
+              stray.push(`${v}@${W}x${H} (${first})`);
             }
           }
         }
-        if (MOVED_WIDTHS.includes(W)) same.push(`${W}: ${nDiff} of ${VIEWS.length} screens differ`);
-        if (MOVED_WIDTHS.includes(W) && nDiff === 0) differ.push(`NOTHING differs at ${W}`);
-        allErrs.push(...A.errs.map(e => `before@${W}: ${e}`), ...B.errs.map(e => `after@${W}: ${e}`));
+        if (expect) (nDiff ? moved : silent).push(`${W}x${H}: ${nDiff} of ${VIEWS.length}`);
+        allErrs.push(...A.errs.map(e => `before@${W}x${H}: ${e}`), ...B.errs.map(e => `after@${W}x${H}: ${e}`));
         await A.ctx.close(); await B.ctx.close();
       };
-      /* four widths at a time; each owns its two contexts */
+      /* four shapes at a time; each owns its two contexts */
       let next = 0;
-      await Promise.all(Array.from({ length: 4 }, async () => { for (;;) { const i = next++; if (i >= widths.length) return; await one(widths[i]); } }));
-      differ.sort(); same.sort();
-      const moved = differ.filter(d => !d.startsWith('NOTHING'));
-      ok(moved.length === 0, `nothing outside the two bands moved (${SAME_WIDTHS.join('/')})`,
-         moved.length ? `geometry differs: ${moved.slice(0, 8).join(', ')}` : `${SAME_WIDTHS.length} widths x ${VIEWS.length} screens, pixel-identical`);
-      ok(!differ.some(d => d.startsWith('NOTHING')), 'the comparison can see a difference at 669 and 951', same.join('; '));
+      await Promise.all(Array.from({ length: 4 }, async () => { for (;;) { const i = next++; if (i >= SHAPES.length) return; await one(SHAPES[i]); } }));
+      stray.sort(); moved.sort(); silent.sort();
+      const nSame = SHAPES.filter(([W, H]) => !shouldMove(W, H)).length;
+      ok(stray.length === 0, `nothing moved except where the layout was changed (${nSame} window shapes)`,
+         stray.length ? `geometry differs: ${stray.slice(0, 8).join(', ')}` : `${nSame} shapes x ${VIEWS.length} screens, pixel-identical`);
+      if (moved.length + silent.length === 0) {
+        ok(null, 'the comparison can see a difference where it was', 'the two trees carry the same layout changes -- nothing is expected to differ');
+      } else {
+        ok(silent.length === 0, 'the comparison can see a difference where it was',
+           silent.length ? `NOTHING differs at ${silent.join('; ')}` : `screens that differ -- ${moved.join('; ')}`);
+      }
     }
   } finally {
     if (browser) await browser.close();

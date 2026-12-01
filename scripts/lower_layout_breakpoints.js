@@ -49,6 +49,8 @@
  *     720-899  680px, cards 3 x 207                unchanged
  *     900      680px, cards 3 x 207                880px, cards 4 x 202
  *     951      680px, 135px dead a side            880px, cards 4 x 202, read 520         <- Duo, landscape
+ *              (true of a TALL 951px window. The Duo itself is 951 x 669, and since v152 that shape
+ *              has a tier of its own -- add_short_wide_rail.js -- with a side rail and 3 cards.)
  *     1024     880px, cards 4 x 202, rail          unchanged
  *
  * The reading column is 520px and 71 characters a line in every "after" row, which is what Level 1
