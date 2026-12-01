@@ -43,6 +43,12 @@
  *   strip_service_worker the registration and sw.js come out. NEW FOR ANDROID and applied to both.
  *                        On iOS the worker could never run (WebKit does not run one on a custom
  *                        scheme); on Android it runs for real. See that script's header.
+ *   add_native_links     a link the system hands to the app lands on the page it names. NEW
+ *                        2026-12-01, both platforms. The claim files (entitlement, intent filter)
+ *                        only decide that the app OPENS; nothing told it which page, and nothing
+ *                        had noticed because neither store build claimed the host shared links
+ *                        use. Needs Capacitor's App plugin in the project, and is inert without
+ *                        it. Refuses to build unless both claim files name RC_SHARE_ORIGIN's host.
  *   add_safe_area        full-screen top/bottom insets. LAST, because it appends a stylesheet to
  *                        the head and every anchor above reads the head. env(safe-area-inset-*) is
  *                        what Android WebView populates under edge-to-edge too, so the same block
@@ -146,6 +152,7 @@ run('add_media_root.js', [OUT, '--apply']);
 run('build_ios_variant.js', [OUT, '--apply']);
 run('fix_usmle_link.js', [OUT]);
 run('strip_service_worker.js', [OUT]);
+run('add_native_links.js', [OUT]);
 run('add_safe_area.js', [OUT, '--platform', PLATFORM]);
 
 /* ---- 3. asset packs: OFF by default ------------------------------------------------------------
@@ -270,7 +277,7 @@ if (PLATFORM === 'ios') {
   } else {
     console.log(`  ok  ${MB(total)} MB, with ${(LIMIT - totalMB).toFixed(1)} MB of headroom.`);
     if (PACKS) console.log(`      The stripped ${MB(bytes)} MB ships as Play Asset Delivery packs, or streams via`);
-    if (PACKS) console.log(`      RC_MEDIA_ROOT. See HANDOFF-android-app.md 4.3 -- that decision is still open.`);
+    if (PACKS) console.log(`      RC_MEDIA_ROOT. HANDOFF-android-app.md 4.3: settled 2026-09-21 -- install-time packs work.`);
   }
 }
 

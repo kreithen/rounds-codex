@@ -113,6 +113,13 @@ Three things passed that had never been tested:
 3. **App Links verified against the live site.** `roundscodex.com/c/chf` in the emulator's Chrome
    opens the app, so v150's `assetlinks.json` is correct and reachable — the one thing that would
    otherwise have failed silently.
+   *(2026-12-01, on item 3: the conclusion it draws does not follow. `assetlinks.json` is
+   served by `rounds-codex.netlify.app`; `roundscodex.com` is the landing site, a different Netlify
+   project whose tree has no such file. So whatever opened the app that day was not a verified
+   claim on roundscodex.com as the two sites stand now, and I cannot say what it was — the host
+   does not resolve from a session. What is certain is the other direction: the 1.0 manifest does
+   not name the host shared links use, so a shared link opens the browser. `adb shell pm
+   get-app-links com.roundscodex.app` on the Play build would settle this in one line.)*
 
 **Four traps between publishing and installing, in the order they bite:**
 

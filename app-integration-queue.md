@@ -1922,3 +1922,110 @@ unfolded window is not inside 900–1023 × 500–720 points the rail does not s
 shows v151's layout; step 4 of the 1.1 section in `native/MAC-RUNBOOK.md` asks for the numbers
 that would correct the box.
 
+## v153 — on an iPad held sideways, the quiz and galleries sit in the middle (2026-12-01)
+
+**DEPLOYED 2026-12-01**, on the physician's choice ("Fix before 1.1"): `rounds-codex-app`
+`d55031d`. Netlify deploy `6b0f2ebe…`, `commit_ref` equal to the pushed commit,
+`manual_deploy: false`, created 20:31:58Z and published 20:32:42Z — **44 seconds**. `index.html`,
+`sw.js` and `version.txt` fetched from the live site were md5-identical to the tested tree, and the
+layout was read back **from the live site in a browser**: at 1366 × 1024 the quiz is 423 | 520 | 423
+and a gallery 243 | 880 | 243, while a condition page (which shows the sidebar) is still
+343 | 880 | 143.
+
+`index.html`, `sw.js`, `version.txt`. `CACHE` `rounds-codex-v152` → `rounds-codex-v153`.
+`scripts/fix_l2_immersive_gutter.js`; guarded by check 15 of `verify_layout_tiers.js` and check G
+of `verify_safe_area.js`.
+
+**What it was.** From 1180px Level 2 reserves 200px on `<body>` for the sidebar. The quiz, a
+gallery and the review session hide the bar (`IMMERSIVE`), so on those three the 200px stood empty
+and the content sat 100px right of centre — on the web since v146 in September, and in the Android
+build. It was noticed only because the same defect appeared in v152's own first build, where it
+cost a column. v152 fixed its tier and left Level 2 alone ("Duo-shaped windows only"); the
+physician then chose this fix too, because 1.1 is the first App Store build with the iPad layout.
+
+| 1366 × 1024 | left | width | right |
+|---|---|---|---|
+| quiz, v152 | 523 | 520 | 323 |
+| quiz, v153 | 423 | 520 | 423 |
+| gallery, v152 | 343 | 880 | 143 |
+| gallery, v153 | 243 | 880 | 243 |
+
+**Calibrated against v152 before anything was applied:** the extended layout guard fails 4 checks
+there (one per large window, each naming the three screens and their gaps) and the extended
+safe-area guard 6 (two iPads × three screens). On v153: **63 passed, 0 failed** and
+**1,329 passed, 0 failed**. Against v152 box for box: 17 window shapes × 17 screens identical, and
+at the two shapes 1180px or wider 14 of 17 identical — the other three are the ones meant to move.
+`verify_sw_upgrade.js` FROM v152 TO v153: old cache deleted, new one built, app boots offline.
+`preflight.sh` on the tree before the push: web 16 / 0 / 1 skipped, ios 16 / 0 / 0, android 16 / 0 / 0.
+
+The patcher writes the rule the wide-and-short tier already carries, under Level 2's own query, in
+its own `<style id="rc-l2-immersive">` after Level 2's; the query, the 200 and the view names are
+read out of the shipped file. Whole lines only: a pure insertion with no declared edit.
+
+## Links that open the app must also open the right PAGE — found and built 2026-12-01 (app builds only)
+
+**Nothing in the web tree changed for this, and nothing was deployed.** It is a step in the native
+payload chain plus a dependency in the native project.
+
+**What was found, by reading the native repo and Capacitor's source for the first time.** The
+entitlement, the AASA, `assetlinks.json` and the intent filter all decide one thing: whether the
+system opens the app. Nothing told the app which page. The project had four dependencies and no
+App plugin; neither shell's core hands an opened URL to JavaScript (read in the 8.5.0 / 8.5.2
+tarballs); and the page had no listener (`appUrlOpen`, `getLaunchUrl`: 0 occurrences). The handoff
+and the Android runbook had both said "find out" since September.
+
+**Why it was about to matter.** Both store builds claim `roundscodex.com`, which no shared link
+uses, so no link has ever opened either app and the gap could not show. 1.1 corrects both claims.
+With only that, tapping a link would have opened the app **on whatever page it was last showing**
+— worse than 1.0, where the same tap opens the browser on the right condition. The 1.1 steps
+written earlier the same day, and the What's New line "it goes straight to that condition", would
+have shipped it.
+
+| piece | where | guard, and its calibration |
+|---|---|---|
+| Capacitor's App plugin (`@capacitor/app` 8.1.2), with its Android Back-button handler switched OFF so Back does what it did in 1.0 | `kreithen/rounds-codex-native`, branch `claude/ios-large-screen-layout-6n2sur` | `verify_native_project.js` — 6 checks fail on the project as first prepared for 1.1 |
+| the handler: accepts a link only on a host a project claims and a path that is a route, parses it with the head script's OWN parser (lifted out of the tree, not retyped), calls the router | `scripts/add_native_links.js`, a new step in `build_native_payload.js` | `verify_native_links.js` — 29 checks with a stand-in for the plugin; **21 fail** on a payload built without the step |
+| Android's claim corrected to `rounds-codex.netlify.app`, one host only | `native/android/intent-filters.xml`, `setup_android_project.js` (which now upgrades an existing filter), the project's manifest | `verify_routes.js`, rewritten — it had been ASSERTING the wrong host; it fails on the manifest Android 1.0 shipped |
+
+The generated wiring files (`CapApp-SPM/Package.swift`, the two `capacitor.*.gradle`) were produced
+by Capacitor's own CLI and committed; running `npm ci` and `npx cap sync` for both platforms on a
+copy afterwards changes none of the eight tracked files, and registers `AppPlugin` in both shells'
+config. **The plugin has not been compiled** — no Xcode and no Android SDK in a session.
+
+The two replay guards in the handler (never ask for the launch link on a reload; never handle the
+same launch link twice in a session) were each removed from a scratch copy in turn: exactly the
+matching check fails each time.
+
+**The whole thing, on the final chain and the live v153 tree:** `preflight.sh web` 17 passed, 0
+failed, 1 skipped (the native variant, as always in web mode); `ios` **19 / 0 / 0**, 826.3 MB
+(866,391,517 bytes in 2,456 files); `android` **19 / 0 / 0**, 84.3 MB base and 741.9 MB in eleven
+packs. Three checks are new in the preflight: "links land in the app", "native project" (a SKIP,
+not a pass, where the project is not on the machine) and "routes and app links" — the last had
+existed since September and was never in the preflight at all. And both sets of Mac steps were run
+as written against the final payloads: the seven greps in the iOS steps and the four in the Android
+ones return what the steps say.
+
+**Android 1.1 (version code 2) is prepared, not built:** `native/MAC-BUILD-ANDROID.md` has the
+ordered steps at its top. It delivers to Play what the web and the chain already have — the review
+button, the tablet sidebar, the layout tiers — plus the links.
+
+### Not verified, and what will verify it
+
+That the real plugin delivers the real link, on either platform. `native/MAC-RUNBOOK.md` step 5 has
+three taps for iOS and `native/MAC-BUILD-ANDROID.md` step 6 has the Android equivalents, each with
+a table saying which failure means what, and step 5 has the way out (plugin AND entitlement line
+together) if the physician would rather ship 1.1 without link-opening.
+
+**Unexplained and left so:** `ROAD-TO-PUBLISHED.md` records `roundscodex.com/c/chf` opening the
+Android app on the emulator in September. The landing site's tree has no `assetlinks.json`, and
+roundscodex.com does not resolve from a session, so it cannot be looked at from here. One line on
+the Play build that is live today settles it: `adb shell pm get-app-links com.roundscodex.app`.
+
+## Deferred by the physician on 2026-12-01: two gallery pages side by side on the opened Duo
+
+Asked and answered ("Not for 1.1"). On the opened iPhone Duo (about 951 × 669) the full-screen
+viewer shows one illustration about 344 points wide — a little over a third of the display —
+because a 2:3 page cannot be larger in a short, wide window. Two pages side by side, like an open
+book, would fill it. Not built: the viewer's swipe, zoom and cross-gallery chaining code has been
+the source of three shipped bugs, and it is not something to change days before an archive.
+For the version after 1.1, if wanted: Duo-shaped windows only, the same box as the side rail.

@@ -21,8 +21,25 @@
  * hardest kind of breakage to notice and the easiest to ship.
  *
  * By default the Android side is read from native/android/intent-filters.xml, the canonical source
- * in this repo. Once the Capacitor project exists, point --manifest at the real
- * AndroidManifest.xml so the check measures what actually ships.
+ * in this repo, AND from the real AndroidManifest.xml when the project is beside this repo
+ * ($RC_NATIVE_REPO, ../rounds-codex-native, or ../rounds-codex-ios -- the folder's name on the
+ * Mac). --manifest <file> checks that one file instead.
+ *
+ * THE HOST IS PART OF THE INVARIANT -- rewritten 2026-12-01. This script used to assert that the
+ * filter named roundscodex.com and nothing else, and it PASSED on a project in which no shared
+ * link could open the app: every link the app shares is on RC_SHARE_ORIGIN, which is
+ * rounds-codex.netlify.app, and that is where assetlinks.json is served. The guard was enforcing
+ * the mistake. It now asserts what the claim is FOR:
+ *
+ *   - the filter names exactly one host, and it is RC_SHARE_ORIGIN's, read from the web tree;
+ *   - that web tree -- which is the site at that host -- carries /.well-known/assetlinks.json
+ *     for this package (native/store-ids.json), with at least one SHA-256 fingerprint.
+ *
+ * One host, because of Android's own rule: on Android 11 and lower "verification fails if even
+ * one host cannot be verified" (developer.android.com/training/app-links/add-applinks, read
+ * 2026-12-01). A second host is only safe once its site serves the file too.
+ *
+ * Run against the filter as it stood on 2026-12-01 (roundscodex.com) this fails, naming the host.
  */
 'use strict';
 const fs = require('fs');
@@ -30,12 +47,19 @@ const path = require('path');
 
 const ROOT = process.argv[2];
 const mi = process.argv.indexOf('--manifest');
-const MANIFEST = mi > -1 ? process.argv[mi + 1]
-                         : path.join(__dirname, '..', 'native', 'android', 'intent-filters.xml');
+const REFERENCE = path.join(__dirname, '..', 'native', 'android', 'intent-filters.xml');
+const MANIFEST = mi > -1 ? process.argv[mi + 1] : REFERENCE;
 if (!ROOT) {
   console.error('usage: verify_routes.js <web-clone> [--manifest <AndroidManifest.xml>]');
   process.exit(2);
 }
+/* The project's own manifest, when it is on this machine: what ships, not what was meant. */
+const REL = ['android', 'app', 'src', 'main', 'AndroidManifest.xml'];
+const SHIPPED = mi > -1 ? null : [
+  process.env.RC_NATIVE_REPO ? [path.join(process.env.RC_NATIVE_REPO, ...REL), '$RC_NATIVE_REPO'] : null,
+  [path.join(__dirname, '..', '..', 'rounds-codex-native', ...REL), '../rounds-codex-native'],
+  [path.join(__dirname, '..', '..', 'rounds-codex-ios', ...REL), '../rounds-codex-ios'],
+].filter(Boolean).find(([p]) => fs.existsSync(p)) || null;
 
 const read = p => fs.readFileSync(p, 'utf8');
 const sorted = set => [...set].sort().join(' ');
@@ -98,16 +122,58 @@ for (const n of names.slice(1)) {
 }
 
 /* Android-specific assertions that are not about the route set. */
-if (!/android:autoVerify\s*=\s*"true"/.test(mani)) {
-  console.error('FAIL: intent filter lacks android:autoVerify="true" -- links open a chooser dialog');
-  failures++;
+const som = html.match(/RC_SHARE_ORIGIN='https:\/\/([a-z0-9.-]+)'/);
+const SHARE_HOST = som ? som[1] : null;
+if (!SHARE_HOST) { console.error('FAIL: RC_SHARE_ORIGIN not found in index.html -- cannot tell which host shared links use'); failures++; }
+
+function checkAndroid(text, label) {
+  const xml = text.replace(/<!--[\s\S]*?-->/g, '');          // prose in a comment is not a claim
+  if (!/android:autoVerify\s*=\s*"true"/.test(xml)) {
+    console.error(`FAIL: ${label}: no intent filter with android:autoVerify="true" -- links open a chooser dialog`);
+    failures++;
+  }
+  /* hosts of the VERIFIED filter(s) only: a manifest may carry other filters */
+  const filters = [...xml.matchAll(/<intent-filter[^>]*android:autoVerify\s*=\s*"true"[^>]*>[\s\S]*?<\/intent-filter>/g)].map(m => m[0]);
+  const hosts = [...new Set(filters.flatMap(f => [...f.matchAll(/android:host\s*=\s*"([^"]+)"/g)].map(m => m[1])))];
+  if (SHARE_HOST && !(hosts.length === 1 && hosts[0] === SHARE_HOST)) {
+    console.error(`FAIL: ${label}: the verified filter names [${hosts.join(', ') || 'no host'}], but every shared link is on ${SHARE_HOST}.` +
+      (hosts.includes(SHARE_HOST) ? '\n      A second host is only safe once its own site serves assetlinks.json: on Android 11 and lower one unverifiable host fails them all.'
+                                  : '\n      So no shared link can open the app -- Android hands it to the browser.'));
+    failures++;
+  } else if (SHARE_HOST) {
+    console.log(`  ok   ${label}: claims ${hosts[0]}, the host shared links use`);
+  }
+  const letters = new Set([...xml.matchAll(/android:pathPrefix\s*=\s*"\/([a-z])\/"/g)].map(m => m[1]));
+  const want = sources['RC_OPEN_ROUTES'] ? sources['RC_OPEN_ROUTES'].set : new Set();
+  const miss = [...want].filter(x => !letters.has(x)), extra = [...letters].filter(x => !want.has(x));
+  if (miss.length || extra.length) {
+    console.error(`FAIL: ${label}: path prefixes disagree with the app's routes` + (miss.length ? ` -- missing ${miss.join(',')}` : '') + (extra.length ? ` -- unexpected ${extra.join(',')}` : ''));
+    failures++;
+  }
 }
-const hosts = [...mani.matchAll(/android:host\s*=\s*"([^"]+)"/g)].map(m => m[1]);
-const badHosts = hosts.filter(h => h !== 'roundscodex.com');
-if (badHosts.length) {
-  console.error(`FAIL: intent filter names host(s) other than roundscodex.com: ${badHosts.join(', ')}` +
-                ' -- an unverifiable host makes Android abandon the whole filter');
-  failures++;
+console.log('\nAndroid App Links:');
+checkAndroid(mani, path.basename(MANIFEST));
+if (SHIPPED) checkAndroid(read(SHIPPED[0]), `the project's manifest (${SHIPPED[1]})`);
+else if (mi < 0) console.log('  --   the project\'s own AndroidManifest.xml is not on this machine; only the reference copy was checked');
+
+/* ...and the file that host has to serve. The web tree IS the site at that host. */
+{
+  const ids = JSON.parse(read(path.join(__dirname, '..', 'native', 'store-ids.json')));
+  const pkg = ids.playPackage;
+  const al = path.join(ROOT, '.well-known', 'assetlinks.json');
+  let entry = null, why = '';
+  if (!fs.existsSync(al)) why = 'the web tree has no .well-known/assetlinks.json';
+  else {
+    try {
+      const j = JSON.parse(read(al));
+      entry = (Array.isArray(j) ? j : []).find(e => e && e.target && e.target.namespace === 'android_app' && e.target.package_name === pkg
+        && (e.relation || []).includes('delegate_permission/common.handle_all_urls'));
+      if (!entry) why = `assetlinks.json has no handle_all_urls entry for ${pkg}`;
+      else if (!(entry.target.sha256_cert_fingerprints || []).some(f => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f))) { why = 'its entry carries no SHA-256 fingerprint in upper-case colon form'; entry = null; }
+    } catch (e) { why = 'assetlinks.json is not valid JSON: ' + e.message; }
+  }
+  if (entry) console.log(`  ok   the site carries assetlinks.json for ${pkg} (${entry.target.sha256_cert_fingerprints.length} fingerprint(s))`);
+  else { console.error(`FAIL: ${why} -- Android cannot verify the claim, so links open the browser`); failures++; }
 }
 
 if (failures) { console.error(`\n${failures} FAILED`); process.exit(1); }

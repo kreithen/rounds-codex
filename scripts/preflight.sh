@@ -150,6 +150,26 @@ else
     # status bar down either SIDE of the display, which is what iPhone Duo's outer display has.
     # Own sim on 8981; about 75 seconds.
     run "safe areas"          node "$HERE/verify_safe_area.js" "$TREE"
+    # PAYLOAD ONLY too. A link the system hands over must land on the page it names: the claim files
+    # decide that the app opens, and until 2026-12-01 nothing decided which page -- no plugin in the
+    # project and no listener in the page, unnoticed because neither store build had ever claimed
+    # the host shared links use. This plants a stand-in for Capacitor's App plugin and drives the
+    # real page through every kind of route, a link that launches the app, and the two ways an old
+    # link could be replayed. Fails 21 checks on a payload built without the step. Own sim on 8951.
+    run "links land in the app" node "$HERE/verify_native_links.js" "$TREE"
+  fi
+  if [ "$NATIVE" = yes ]; then
+    # The other half of that: the handler in the payload is INERT without Capacitor's App plugin in
+    # the project, and a build without it looks perfectly healthy. This reads the project -- the
+    # plugin and its generated wiring on both platforms, the Back-button setting that keeps Android
+    # as it was, the two link claims, the versions -- and builds nothing. A SKIP, not a pass, when
+    # the project is not on this machine: on the Mac it is ../rounds-codex-ios and is found.
+    NREPO=""
+    for c in "${RC_NATIVE_REPO:-}" "$HERE/../../rounds-codex-native" "$HERE/../../rounds-codex-ios"; do
+      if [ -n "$c" ] && [ -f "$c/capacitor.config.json" ]; then NREPO="$c"; break; fi
+    done
+    if [ -n "$NREPO" ]; then run "native project"    node "$HERE/verify_native_project.js" "$NREPO" --web "$SRC"
+    else skip "native project"   "the Capacitor project is not beside this repo -- set RC_NATIVE_REPO"; fi
   fi
   if [ "$NATIVE" = yes ]; then
     run "native variant"      node "$HERE/verify_ios_variant.js" "$TREE" $((PORT+10))
@@ -157,6 +177,13 @@ else
     skip "native variant"     "web mode -- run 'preflight.sh ios' or 'android' before archiving"
   fi
 fi
+
+# ---- the routes, and who claims them ---------------------------------------------------------------
+# The six one-segment routes must agree in five places, and the Android filter must claim the host
+# shared links actually use (RC_SHARE_ORIGIN's), with that site carrying assetlinks.json. Until
+# 2026-12-01 this script asserted the WRONG host and passed on a project in which no shared link
+# could open the app, and it was not in this file at all. No browser; a second.
+run "routes and app links"    node "$HERE/verify_routes.js" "$SRC"
 
 # ---- content invariants --------------------------------------------------------------------------
 # read_shipped_counts exits non-zero if a count cannot be derived, which is the failure that matters:

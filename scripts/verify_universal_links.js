@@ -118,6 +118,8 @@ let entitlementSeen = null;
     eAt > -1 ? [process.argv[eAt + 1], 'the file passed with --entitlements'] : null,
     process.env.RC_NATIVE_REPO ? [path.join(process.env.RC_NATIVE_REPO, 'ios', 'App', 'App', 'App.entitlements'), 'the Xcode project ($RC_NATIVE_REPO)'] : null,
     [path.join(__dirname, '..', '..', 'rounds-codex-native', 'ios', 'App', 'App', 'App.entitlements'), 'the Xcode project (../rounds-codex-native)'],
+    /* the same project under the name its folder has on the Mac, where it is cloned as rounds-codex-ios */
+    [path.join(__dirname, '..', '..', 'rounds-codex-ios', 'ios', 'App', 'App', 'App.entitlements'), 'the Xcode project (../rounds-codex-ios)'],
     [REF, 'the REFERENCE COPY in native/ios-project/ -- not the project itself'],
   ].filter(Boolean);
   const found = candidates.find(([f]) => f && fs.existsSync(f));

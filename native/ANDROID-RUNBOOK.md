@@ -828,7 +828,12 @@ For reference, the block itself:
 </intent-filter>
 ```
 
-Six prefixes, matching the AASA. `roundscodex.com` only — not the netlify.app host.
+Six prefixes, matching the AASA. ~~`roundscodex.com` only — not the netlify.app host.~~
+**`rounds-codex.netlify.app` only — CORRECTED 2026-12-01.** That is the host every shared link
+uses and the one that serves `assetlinks.json`; the struck-out line had it backwards and Android
+1.0 shipped that way. One host, because on Android 11 and lower one unverifiable host fails them
+all. And the ⚠ two paragraphs below is answered: the iOS project did **nothing** with `appUrlOpen`
+— it did not have the plugin that emits it. Both are in 1.1; `native/MAC-BUILD-ANDROID.md`, top.
 
 **Any new one-segment route has to be added in five places**: the `RC_ROOT` regex, `RC_OPEN_ROUTES`,
 `_redirects`, the AASA and now here. One omission is a dead link on one platform.

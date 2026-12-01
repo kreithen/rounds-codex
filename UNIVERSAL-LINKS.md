@@ -2,6 +2,21 @@
 
 Measured 2026-09-14. Guarded by `scripts/verify_universal_links.js`, wired into `preflight.sh`.
 
+> **READ THIS FIRST — added 2026-12-01. Everything below is about HALF of the mechanism, and it
+> never says so.** The AASA and the entitlement decide whether iOS opens the app instead of
+> Safari. They say nothing about which page the app then shows. That needs a plugin in the
+> project to hand the URL to the page (Capacitor's `@capacitor/app`, which emits `appUrlOpen`) and
+> a listener in the page to route it — and until 2026-12-01 the project had neither. It was found
+> by reading the native repo, which this document could not do when it was written.
+>
+> It stayed invisible because 1.0 claims the wrong host, so no link has ever opened the app. **The
+> "one line on the Mac" fix below, applied on its own, makes things worse:** a tapped link would
+> open the app on whatever page it was last showing, where today the same tap opens Safari on the
+> right condition. 1.1 ships both halves together — the entitlement, the plugin, and
+> `scripts/add_native_links.js` in the payload — guarded by `verify_native_project.js` and
+> `verify_native_links.js`. The Android side had the same two faults (`verify_routes.js`,
+> `native/MAC-BUILD-ANDROID.md`). Full account: `CLAUDE.md`, "iPhone Duo and iOS 1.1", item 5.
+
 ## The web side is correct. All of it.
 
 `preflight.sh web` runs nine checks and they all pass against the live site:

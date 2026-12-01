@@ -389,7 +389,12 @@ warns if the plan is stale) and a new step writes the pack modules from the mani
   fingerprint, deploy the file, then verify. Add the `Content-Type: application/json` line to
   `_headers` the way the AASA has one. Deploying to the app repo **requires asking**
   (`CLAUDE.md`); take the version number from `git show origin/main:version.txt`.
-- **Intent filters** for the six prefixes, `android:autoVerify="true"`, on `roundscodex.com` only.
+- **Intent filters** for the six prefixes, `android:autoVerify="true"`, on ~~`roundscodex.com`~~
+  **`rounds-codex.netlify.app`** only. *(Corrected 2026-12-01. This line predates the domains
+  decision and was never updated when §4.4's `assetlinks.json` moved to the netlify.app host, so
+  Android 1.0 shipped with the claim on one site and the proof on another. And the question in the
+  next sentence was finally answered by reading the project: **nothing** hands `/c/<id>` to the
+  router on either platform. 1.1 adds Capacitor's App plugin and `scripts/add_native_links.js`.)*
   Whatever the iOS project does with `appUrlOpen` to hand `/c/<id>` to the router — find out in
   §4.0 — the same listener fires on Android.
 - **Privacy policy wording.** The iOS variant writes the sentence *"the iOS app has no account at all

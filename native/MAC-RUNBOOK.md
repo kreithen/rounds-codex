@@ -34,9 +34,9 @@ a pasted block leaves its last line un-run.
 | | |
 |---|---|
 | **iPhone Duo** | Built with Xcode 27.1, the app gets the whole of both displays and keeps clear of the strip down the side where the clock and camera sit. Unfolded it lays out for the width it is given instead of showing a phone column, and as it unfolds the tab bar moves to a rail down the side so the height goes to content. |
-| **iPad** | First build to carry the sidebar and the two panes (web v146/v147), and the full-size gallery viewer (v149). |
+| **iPad** | First build to carry the sidebar and the two panes (web v146/v147), and the full-size gallery viewer (v149). Held sideways, a quiz and a gallery sit in the middle of the screen (v153) — on the web they sat 100 points to the right from September until 2026-12-01. |
 | **"Leave us a review"** | Opens the App Store on the review sheet. In 1.0 it shows a message saying the app is not in the store yet. |
-| **Shared links** | Open in the app. In 1.0 they open Safari: the project claimed the wrong host. |
+| **Shared links** | Open in the app, **on the page the link names**. In 1.0 they open Safari: the project claimed the wrong host. And nothing told the app which page — see "Shared links: the half that was missing" below. |
 | **Status bar** | White clock and icons on the dark app in every appearance. In 1.0 they are dark on dark when the phone is in light mode. |
 
 ## What Apple actually requires, with the source
@@ -66,9 +66,10 @@ this is from memory. Quotations are Apple's.
   if the Mac is too old it says so there, before you download 15 GB.
 - **Node 22 or newer** — `node -v`. Capacitor 8's CLI refuses older. (Step 0 below says 18; that was
   true of Capacitor 7.)
-- **The website must be at v152 first.** The payload is built from `rounds-codex-app`, so the
-  review-link fix and the unfolded layout have to be deployed before they can be in the app.
-  (v151 went live on 2026-12-01; v152 adds the side rail for the unfolded display.)
+- **The website must be at v153 first.** The payload is built from `rounds-codex-app`, so the
+  review-link fix and the layouts have to be deployed before they can be in the app. All three
+  went live on 2026-12-01: v151 (the review link and the wider layouts), v152 (the side rail for
+  the unfolded display), v153 (the quiz and galleries centred on an iPad held sideways).
 
 ## 1. Get the three repos current
 
@@ -98,8 +99,8 @@ git pull
 cat version.txt
 ```
 
-**It must say `v152` or later.** If it says v150 or v151, the Mac's copy is behind — run `git pull`
-again, and if it still does, stop and tell me.
+**It must say `v153` or later.** If it says anything earlier, the Mac's copy is behind — run
+`git pull` again, and if it still does, stop and tell me.
 
 ```sh
 cd ~/rounds-codex-ios
@@ -118,20 +119,34 @@ git fetch origin
 git checkout claude/ios-large-screen-layout-6n2sur
 ```
 ```sh
+git pull
+```
+```sh
 npm ci
 ```
 
-That branch is two changes on top of what built 1.0: the version is **1.1 (5)**, and
-`App.entitlements` claims `rounds-codex.netlify.app`. Check both arrived:
+(`git pull` matters even if you checked this branch out earlier today: it gained a second commit
+that evening, and `git checkout` alone does not fetch it.)
+
+That branch is three changes on top of what built 1.0: the version is **1.1 (5)**,
+`App.entitlements` claims `rounds-codex.netlify.app`, and the project has one more dependency —
+Capacitor's own App plugin, which is what hands a tapped link to the app (`npm ci` just installed
+it). One command reads the project and says what it is about to build:
 
 ```sh
-grep -c "MARKETING_VERSION = 1.1" ios/App/App.xcodeproj/project.pbxproj
+cd ~/rounds-codex
 ```
 ```sh
-grep -c "applinks:rounds-codex.netlify.app</string>" ios/App/App/App.entitlements
+node scripts/verify_native_project.js ../rounds-codex-ios --web ../rounds-codex-app
 ```
 
-Expect **2** and **1**.
+Expect **`0 failed`** and this line:
+
+```
+WHAT WILL BE BUILT:  iOS 1.1 (5)   Android 1.1 (2)   links on rounds-codex.netlify.app
+```
+
+Any `FAIL` names what is wrong, and usually the command that fixes it. Do not go on past one.
 
 ## 2. Build the payload
 
@@ -148,12 +163,11 @@ node scripts/build_native_payload.js ../rounds-codex-app /tmp/rc-payload --platf
 tail -6 /tmp/build.log
 ```
 
-Expect `PAYLOAD : 826.3 MB` — **or `826.2`; either is right.** The true figure is 826.25, exactly
-on the rounding edge, so a few bytes move the last digit (measured here on 2026-12-01 from the live
-v152 tree: 866,386,646 bytes in 2,456 files). Anything further off than that is not right: stop
-and send me the six lines.
+Expect `PAYLOAD : 826.3 MB`. Measured here on 2026-12-01 from the live v153 tree: 866,391,517
+bytes in 2,456 files, which is 826.255 — near enough to a rounding edge that `826.2` would not
+worry me either. Anything further off than that is not right: stop and send me the six lines.
 
-Then five greps. **Run them — build 2 of 1.0 went to App Store Connect without the safe-area fix
+Then seven greps. **Run them — build 2 of 1.0 went to App Store Connect without the safe-area fix
 because the Mac's clone had not been pulled, and every command had looked like it worked.**
 
 ```sh
@@ -171,11 +185,20 @@ grep -c "@media (min-width:600px)" /tmp/rc-payload/index.html
 ```sh
 grep -c "max-height:720px" /tmp/rc-payload/index.html
 ```
+```sh
+grep -c 'id="rc-l2-immersive"' /tmp/rc-payload/index.html
+```
+```sh
+grep -c 'id="rc-native-links"' /tmp/rc-payload/index.html
+```
 
-Expect **1, 2, 0, 5, 2**. A `0` on the first means the build repo is not on the branch above; a `0`
-on the second, or anything but `0` on the third, means the web clone is not at v151; and the last
-one is the side rail — `2` means both halves are there (the website's rule and the app build's
-restatement of it with the insets), `1` means the build repo is behind, `0` means the web clone is.
+Expect **1, 2, 0, 5, 2, 1, 1**. A `0` on the first means the build repo is not on the branch above;
+a `0` on the second, or anything but `0` on the third, means the web clone is not at v151; the
+fifth is the side rail — `2` means both halves are there (the website's rule and the app build's
+restatement of it with the insets), `1` means the build repo is behind, `0` means the web clone is;
+the sixth is the iPad centring (`0`: the web clone is older than v153); and the last is the link
+handler — **`0` there means a tapped link would open the app on the wrong page**, and the build
+repo is behind.
 
 ## 3. Into the project
 
@@ -192,10 +215,34 @@ cd ~/rounds-codex-ios
 npx cap sync ios
 ```
 ```sh
+grep -c '"AppPlugin"' ios/App/App/capacitor.config.json
+```
+
+Expect **1**: the App plugin is in this build. `0` means it is not, and then a tapped link opens
+the app on whatever page it was last showing. Run `npm ci`, then `npx cap sync ios` again; if it
+is still `0`, stop and tell me.
+
+```sh
+git status --short
+```
+
+**Expect nothing.** What `cap sync` generates is already committed exactly as it writes it
+(checked here with the same tool on the same versions), so a clean result is the confirmation. If
+it lists `ios/App/CapApp-SPM/Package.swift`, send me the output — it is harmless, and I want to
+know what differed.
+
+```sh
 npx cap open ios
 ```
 
-If Xcode offers **"Update to recommended settings"**, click **Cancel**, as before.
+If Xcode offers **"Update to recommended settings"**, click **Cancel**, as before. The first time
+it opens it resolves one more Swift package (`CapacitorApp`, from `node_modules`); let that finish.
+
+⚠ **I have not compiled this.** The plugin is Capacitor's own, added by Capacitor's own tool, and
+the versions agree (`@capacitor/app` 8.1.2 beside the 8.5 core, iOS 15 and up) — but no session
+has Xcode. **If the build fails and the error names `CapacitorApp` or `AppPlugin`**, send me the
+error. The way out, if you would rather ship without link-opening than wait, is at the end of
+step 5.
 
 ## 4. Run it on the iPhone Duo simulator — this is the step that matters
 
@@ -277,14 +324,74 @@ associations the way a device does. Install on your iPhone from Xcode (cable, De
   documented form — and that ID is the one on the landing page, but **this tap is the first time
   anything has checked it against the real store**. Apple's lookup service is blocked from a
   session. If it opens somebody else's app, the ID in `native/store-ids.json` is wrong: tell me.
-- **A shared link.** In the app, open a condition, tap Share, send it to yourself in Messages, then
-  tap the link in Messages. It should open in the app, on that condition. If it opens Safari: check
-  that **Signing & Capabilities → Associated Domains** lists all three hosts — that screen shows
-  what will be built, the file only shows what was typed.
+- **A shared link — three taps, because there are three ways it can be half right.**
+  First get a link into Messages: in the app, open **Heart Failure**, tap Share, send it to
+  yourself. Then:
+  1. **With the app open on some other page** (Rx, say), switch to Messages and tap the link.
+     The app should come forward **on Heart Failure**. Back should go to the library.
+  2. **With the app closed** — swipe it away in the app switcher first — tap the link again. The
+     app should launch **on Heart Failure**, not on the library.
+  3. A **gallery** link. The app has had no button that produces one since v74, so type this into
+     a message to yourself, send it, and tap it:
+
+     ```
+     https://rounds-codex.netlify.app/g/dvt
+     ```
+
+     It should open the Deep Vein Thrombosis gallery, and Back should go to its condition.
+
+  A link only does this when it is **tapped in another app** — Messages, Mail, Notes. Typed into
+  Safari's address bar, or tapped on a page of the same site, it stays in Safari; that is iOS, not
+  a fault. If a tap opens Safari, press and hold the link instead: **"Open in Rounds Codex"** in
+  that menu means the claim is working and iOS has merely remembered an earlier choice.
+
+  | what you see | what it means |
+  |---|---|
+  | It opens **Safari**, and the long-press menu has no "Open in Rounds Codex" | iOS has not accepted the claim. Check **Signing & Capabilities → Associated Domains** lists all three hosts — that screen shows what will be built, the file only shows what was typed. Then delete the app, reinstall, wait a minute and try again: the association is fetched at install. |
+  | It opens the app **on the library**, or on whatever page it was showing | The App plugin is not delivering the link. Send me the `grep` from step 3 and, from Safari's Web Inspector, the result of typing `typeof Capacitor.Plugins.App` in the console. |
+  | Tap 1 works and tap 2 lands on the library | The link that LAUNCHES the app is being lost. Tell me — it has two routes in (`appUrlOpen`, held by the plugin until the page listens, and `getLaunchUrl` as a second chance) and I will want to know which failed. |
 - **The clock**, with the phone in **light** mode. It should be white. This is new in this build
   (the setting was added for Android in September and is shared), and nobody has seen it on iOS.
 - **iPad, landscape:** the sidebar is a short pill hugging its five buttons, in the middle of the
-  left edge. Until today's fix the app build stretched it to nearly twice that height.
+  left edge. Until today's fix the app build stretched it to nearly twice that height. And **open a
+  quiz and a gallery**: there is no sidebar on those two screens, and the content sits in the
+  middle of the display. Pushed to the right with an empty band down the left is the old layout —
+  it means the web clone is older than v153.
+
+### Shared links: the half that was missing
+
+The entitlement, the AASA on the website, and Android's equivalents all decide **one** thing:
+whether the system opens the app instead of the browser. None of them tells the app **which
+page**. That needs Capacitor's App plugin in the project to hand the link over, and a listener in
+the page to act on it — and until 2026-12-01 the project had neither. Nobody had noticed, because
+1.0 claimed the wrong host and so no link had ever opened the app at all.
+
+It matters more than it sounds: with the entitlement corrected and nothing else, tapping a link
+would have opened the app **on whatever page it was last showing**. In 1.0 the same tap opens
+Safari on the right condition. The steps first written for 1.1 would have shipped that.
+
+1.1 has both halves — `@capacitor/app` in the project, `scripts/add_native_links.js` in the
+payload — and `scripts/verify_native_links.js` drives the page half through every kind of link.
+**What no session can show is that the real plugin delivers the real link.** That is taps 1–3.
+
+**The way out, if the plugin will not build or the taps fail and you would rather ship than wait.**
+Two things, and they go together — do not do one without the other:
+
+```sh
+cd ~/rounds-codex-ios
+```
+```sh
+npm uninstall @capacitor/app
+```
+```sh
+npx cap sync ios
+```
+
+and in Xcode, **Signing & Capabilities → Associated Domains**, remove the line
+`applinks:rounds-codex.netlify.app`. That puts links back exactly where 1.0 has them: they open
+Safari, on the right page. Then delete the "Shared links open in the app" paragraph from What's
+New. **Removing the plugin and leaving the entitlement is the one combination to avoid** — it is
+the app-opens-on-the-wrong-page case.
 
 ## 6. Archive and upload
 

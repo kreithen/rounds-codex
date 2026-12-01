@@ -11,12 +11,34 @@
   like. `node scripts/verify_routes.js <web-clone>` asserts it stays in step with the other four
   sources — change a route in one place and that check fails.
 
-  roundscodex.com ONLY. Do not add the netlify.app host: App Links verification requires
-  /.well-known/assetlinks.json on the host, the apex is the canonical origin (RC_SHARE_ORIGIN), and
-  a second unverifiable host makes Android give up on the whole filter.
+  rounds-codex.netlify.app ONLY — CORRECTED 2026-12-01. This file said roundscodex.com from
+  September, on the stated ground that "the apex is the canonical origin (RC_SHARE_ORIGIN)". It is
+  not, and was not when Android 1.0 was built: the domains decision of 2026-09-15 keeps the app at
+  rounds-codex.netlify.app, RC_SHARE_ORIGIN is that host, and it is where assetlinks.json has been
+  served since v150. So Android 1.0 claims a host no shared link has ever used, and a link shared
+  from the app opens the browser. iOS 1.0 shipped the same mistake in its entitlement.
+
+  ONE host, and it must be one that serves /.well-known/assetlinks.json with no redirect. Android's
+  own rule, read 2026-12-01 (developer.android.com/training/app-links/add-applinks): "If you
+  declare multiple host domains, the system (on Android 12+) attempts to verify each one ... On
+  Android 11 and lower, verification fails if even one host cannot be verified." roundscodex.com is
+  the landing site, a different Netlify project, and its tree has no assetlinks.json — so naming
+  it here as well would switch App Links off for everyone on Android 11 and below. Add it only
+  after that site serves the file. scripts/verify_routes.js enforces all of this: the host must be
+  RC_SHARE_ORIGIN's, and the web tree must carry the file for this package.
+
+  https only. Android's two pages disagree about whether an http <data> element is also needed
+  (one says "must include ... both http and https", the other "http or https", and the first
+  page's own wildcard example is https-only and "will pass verification"). Every link the app
+  shares is https. If `adb shell pm get-app-links com.roundscodex.app` ever shows the host as
+  anything but verified on a Play-signed build, adding the http line is the first thing to try.
 
   android:autoVerify="true" is what makes Android fetch assetlinks.json at install time. Without it
   the links still work but only via a disambiguation dialog, which most people dismiss.
+
+  OPENING THE APP IS HALF OF IT. This filter decides that Android hands the link to the app; it
+  says nothing about which page the app then shows. That is Capacitor's App plugin in the project
+  plus scripts/add_native_links.js in the payload — see that file.
 
   MainActivity is launchMode="singleTask" in the Capacitor template, so a link tapped while the app
   is already running arrives at onNewIntent rather than a fresh activity.
@@ -25,7 +47,7 @@
     <action android:name="android.intent.action.VIEW" />
     <category android:name="android.intent.category.DEFAULT" />
     <category android:name="android.intent.category.BROWSABLE" />
-    <data android:scheme="https" android:host="roundscodex.com" />
+    <data android:scheme="https" android:host="rounds-codex.netlify.app" />
     <data android:pathPrefix="/c/" />
     <data android:pathPrefix="/s/" />
     <data android:pathPrefix="/g/" />

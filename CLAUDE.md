@@ -1276,6 +1276,9 @@ text and generated clinical imagery still get shown for Dr. Kreithen's review ra
 on my own judgement. Autonomy is about mechanics, not about medical correctness.
 
 ## Working branch
+*(The native repo, `kreithen/rounds-codex-native`, uses a branch of the SAME NAME for 1.1. It is
+the one repo of the three whose changes cannot be tested here at all.)*
+
 Develop on **`claude/ios-large-screen-layout-6n2sur`** — the newest branch on the native line, and
 since 2026-11-24 it carries the Android line as well (`claude/native-android-app-fzzjss` was merged
 in), so ONE branch describes the live app. (`claude/usmle-rounds-codex-module-bmpl61`, named here
@@ -1307,8 +1310,8 @@ sizes or insets — these are divisions by 3, not quotations):
   2007 × 2853 / 2853 × 2007 inner) puts it on the product page. From April 2027 every upload needs
   the iOS 27 SDK and Duo screenshots become required for 27.1 builds.
 
-**Four pieces of work. Three are in the web tree (v151 and v152, both LIVE 2026-12-01), one is in
-the payload chain only.**
+**Six pieces of work. Four are in the web tree (v151, v152 and v153, all LIVE 2026-12-01), two are
+in the payload chain only, and the last also needs a plugin in the native project.**
 
 1. **`scripts/fix_review_link.js` — "Leave us a review" had never opened a store.** Installed
    2026-08-01 with `var RC_REVIEW_URL=''` and a toast saying the app was not in the store yet; both
@@ -1356,14 +1359,66 @@ the payload chain only.**
    the guard asserts the OUTCOME for every screen where the bar is hidden, so a fourth such screen
    fails a test instead of shipping with a gutter. **Calibrated the way every guard here must be:**
    run against a copy of the live tree with that one rule removed, exactly those two checks fail.
-   **Level 2 has the same gutter on those three screens above 1180px, and it was left alone** —
-   shipped since September on displays where 200px does not cost a column, and not what was asked.
+   **Level 2 had the same gutter on those three screens above 1180px** and was left alone that
+   afternoon ("Duo-shaped windows only") — then fixed the same evening as **v153**, at the
+   physician's choice, because 1.1 is the first App Store build with the iPad layout
+   (`scripts/fix_l2_immersive_gutter.js`: the same rule under Level 2's own query, in its own
+   `<style id="rc-l2-immersive">`; on an iPad 13" the quiz went from 523 | 323 to 423 | 423).
+   Both guards were extended to large windows and run against v152 FIRST: 4 and 6 failures, each
+   naming the screen. The before/after comparison now expects that change **per screen**, not per
+   window — from 1180px it moves three screens and nothing else, so a condition page that moved
+   there is still a stray.
 4. **`scripts/add_safe_area.js` — left and right, and a bug it had been causing.** Runs in the
    payload chain only, so **the payload has one more stylesheet than the web tree and its own
    cascade**. Guarded by `verify_safe_area.js` (payload only; in `preflight.sh ios|android`).
    It restates the wide-and-short rail with the insets added, under the tier's own query, for the
    same reason it restates Level 2's — and removing that restatement from a payload makes the guard
    fail on the unfolded Duo exactly as the iPad sidebar did (tested, not assumed).
+5. **`scripts/add_native_links.js` + Capacitor's App plugin — A LINK THAT OPENS THE APP MUST ALSO
+   OPEN THE RIGHT PAGE, and until 2026-12-01 nothing did that.** The entitlement, the AASA,
+   `assetlinks.json` and the intent filter decide ONE thing: whether the system opens the app.
+   Which page is a second mechanism entirely — a plugin in the project to hand the URL over and a
+   listener in the page — and the project had neither: four dependencies, no `@capacitor/app`, no
+   `appUrlOpen` anywhere. Two docs had said "find out" since September. **It could not show,
+   because both store builds claim a host no shared link uses, so no link had ever opened either
+   app.** 1.1 corrects the claims; with only that, a tapped link would have opened the app ON
+   WHATEVER PAGE IT WAS LAST SHOWING — worse than 1.0, where the same tap opens the browser on the
+   right condition. The steps and the What's New line written that morning would have shipped it.
+   **Fixing the first half of a two-half mechanism makes things worse, not half better. Before
+   "correcting" a claim file, trace what happens AFTER the system honours it.**
+   - Read from source, not memory (npm tarballs, 8.5.0 / 8.5.2 / app 8.1.2): neither core hands a
+     URL to JS; the plugin emits `appUrlOpen` and **retains it until a listener attaches** — iOS's
+     scene proxy holds a cold-start link until plugins load, Android's `BridgeActivity.load()`
+     replays the launch intent. `Capacitor.Plugins.App` exists with no bundler: both shells
+     generate the global per registered plugin (`JSExport`).
+   - **Installing the plugin changes Android's Back button** unless told not to: its
+     `OnBackPressedCallback` is on by default and, with no `backButton` listener and nothing to go
+     back to, swallows the press — the app would stop leaving on Back. `capacitor.config.json` sets
+     `plugins.App.disableBackButtonHandler: true`. **Read what else a plugin does before adding it
+     for one thing.**
+   - The handler parses a link with **the head script's own parser, lifted out of the tree** and
+     re-emitted as a function, and the build fails if that parser and `boot()` disagree about
+     which `RC_DEEP*` globals exist. Hosts come from the two claim files; routes from the
+     `RC_ROOT` regex. Inert without the plugin, which is also the way back.
+   - **`cap sync` works on Linux for both platforms** (it only writes text), so the generated
+     wiring was produced by Capacitor's own tool and committed; a later `npm ci` + sync changes
+     none of the eight tracked files. **Not compiled** — that needs the Mac.
+   - `verify_native_links.js` (payload; 29 checks with a stand-in plugin, 21 fail without the
+     step), `verify_native_project.js` (reads the project; 6 fail on the morning's state). Both in
+     `preflight.sh ios|android`. **My first reload test "failed" on a working build**: the app keeps
+     the address bar on the page it shows, so a reload taken ON the condition returns to it by the
+     ordinary route. Go to the library first, then reload.
+6. **Android claimed the wrong host too, and the guard was enforcing it.**
+   `native/android/intent-filters.xml` said `roundscodex.com` because "the apex is the canonical
+   origin (RC_SHARE_ORIGIN)" — false since the 2026-09-15 domains decision recorded at the top of
+   this file — and `verify_routes.js` ASSERTED that host, so it passed on a project in which no
+   shared link could open the app. It now derives the host from `RC_SHARE_ORIGIN` and checks the
+   web tree carries `assetlinks.json` for the package. **A guard that hard-codes the answer
+   certifies whatever was believed the day it was written.** ONE host only: Android's rule (read
+   2026-12-01) is that on Android 11 and lower "verification fails if even one host cannot be
+   verified", and the landing site serves no file. Android **1.1 (version code 2)** is prepared —
+   `native/MAC-BUILD-ANDROID.md`, top section — and that file's asset-pack copy loop had said
+   `rc-*` since the modules were renamed `rc_*`: with a hyphen it matches nothing, silently.
 
 **Four traps from the safe-area work, each of which cost a wrong first answer:**
 
@@ -1424,11 +1479,14 @@ a case that may not exist.
   does not switch on** and the app shows v151's layout, which works; the runbook asks for
   `rcSafeArea()` and `innerHeight` so the box can be corrected from a real number.
 - **Android gets all of this at its next build** — same chain, same bytes — including the sidebar
-  fix it needs today. **And an inconsistency seen in passing, not investigated:** the Android
-  manifest's App Links filter claims `roundscodex.com`, while `assetlinks.json` is on
-  `rounds-codex.netlify.app` and that is the host shared links use. That is the iOS entitlement bug
-  in mirror image; `ROAD-TO-PUBLISHED.md` records `roundscodex.com/c/chf` opening the app, which
-  the two-sites fact (re-confirmed through the Netlify connector 2026-12-01) does not explain.
+  fix it needs today. That build is prepared as 1.1 (2); see item 6 above. **Still unexplained:**
+  `ROAD-TO-PUBLISHED.md` records `roundscodex.com/c/chf` opening the Android app in September, and
+  the landing site's tree has no `assetlinks.json`. roundscodex.com does not resolve from a session
+  (nor for the fetch tool), so it cannot be looked at from here; `adb shell pm get-app-links
+  com.roundscodex.app` on the Play build settles it in one line and is asked for in the runbook.
+- **Whether a tapped link really arrives is unverified on both platforms.** The page half is
+  tested; the plugin half is read from source. Three taps on a real iPhone, two `adb` commands on
+  an emulator with the Play build. If they fail, the way out is the plugin AND the claim together.
 - **Pixel comparisons race when run in parallel.** A fixed settle time that is enough on an idle
   machine is too short on a loaded one; `verify_layout_tiers.js` waits for network idle, then for
   three agreeing reads, and counts a mismatch only if it survives two re-reads — and a **control
@@ -1524,6 +1582,12 @@ hold your email address" would contradict a "Data Not Collected" privacy label o
 > correct and permanent (`minifyEnabled` is false because the Java layer is a shell and the real
 > code is JavaScript, which R8 never touches). **`assetlinks.json` shipped live as v150**, app
 > signing key SHA-256 `82:36:E4:...:FA:01`, `roundscodex.com` only.
+> *(CORRECTED 2026-12-01 — that last clause is the mistake, kept as written because it is the
+> record of what was believed. The FILE is served by `rounds-codex.netlify.app`; the FILTER in the
+> 1.0 manifest names `roundscodex.com`, the landing site, which serves no such file. They never
+> matched, so a link shared from the Android app opens the browser. Fixed for 1.1 — see item 6 of
+> "iPhone Duo and iOS 1.1". The `roundscodex.com/c/chf` observation two lines below is therefore
+> unexplained, not proof.)*
 > **INSTALLED FROM GOOGLE PLAY AND VERIFIED, 2026-09-21.** Pixel 8 emulator (Google Play system
 > image), internal testing track, `installer=com.android.vending` — so galleries render from
 > **Play-delivered** asset packs, not a local bundle extraction; a gallery never opened before
