@@ -12,6 +12,9 @@
  * WHAT IT CHECKS, AND WHY EACH ONE IS HERE
  *
  *   1-3  The container actually widens (720 -> 680, 1024 -> 880) and the tab bar goes with it.
+ *        (Since v151 the tiers BEGIN at 600 and 900 -- lower_layout_breakpoints.js -- and
+ *        verify_layout_tiers.js owns the boundaries. 720 and 1024 are still inside the two tiers,
+ *        so everything measured here is unchanged and this guard still describes the app.)
  *        Without this the whole change is inert -- and it would be inert for a silent reason,
  *        because a media query that does not match produces no error anywhere.
  *   4    The reading views do NOT widen past 520. This is the check that catches the naive fix:
@@ -28,7 +31,8 @@
  *   10   `paint()` publishes `.app[data-view]`. Checked directly as well as through check 4,
  *        because if the attribute stops being written the reading cap silently stops applying and
  *        every reading view quietly goes to 880.
- *   11   THE PHONE LAYOUT IS UNCHANGED. Every rule is behind min-width:720, so at 320/375/390/430
+ *   11   THE PHONE LAYOUT IS UNCHANGED. Every rule is behind min-width (720 as written; 600
+ *        since v151, which is still above every width tested here), so at 320/375/390/430
  *        the geometry of every view must be identical to the unpatched tree. This is the check
  *        that lets a reviewer believe the change is safe for the 99% of users on a phone. It needs
  *        a second tree to compare against (--before <root>), and is reported as SKIP without one.
