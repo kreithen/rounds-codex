@@ -39,6 +39,76 @@
  * `.pad` and `.res-wrap` carry the 112px clearance that keeps content off `.nav`, so they move by
  * the same amount or the last item on a page slides under the bar. (Both already had that
  * clearance -- see the note beside the .res-wrap count for a claim of mine that was wrong.)
+ *
+ * ---- 2026-12-01: LEFT AND RIGHT, and two things the block had been getting wrong ----------------
+ *
+ * Everything above is about the top and the bottom, because until this autumn that was the whole
+ * problem: no iPhone put anything down the side of its screen in portrait. iPhone Duo does. Apple's
+ * guidance for it (the prepare page, the HIG page and tech talk 111461, all read 2026-12-01):
+ * the outer display is "wider and shorter", so "the system moves controls to the side" -- the
+ * status bar, the Dynamic Island and the bars run VERTICALLY down the trailing edge; "vertical bars
+ * provide leading and trailing insets"; and "avoid assuming that insets on opposite sides are
+ * equal". An app built with the iOS 27.1 SDK is given the whole display and is expected to keep
+ * its own content out from under that strip. For a full-screen web view that means exactly one
+ * thing: env(safe-area-inset-left) and -right, which this file had never mentioned.
+ *
+ * FOUR THINGS ARE ADDED, and scripts/verify_safe_area.js fails on the old block for each of them.
+ *
+ * 1. THE PAGE. <body> is padded by the two side insets. `.app` is centred by body's
+ *    justify-content, so it centres in what is left. Backgrounds are untouched: `.bg` is
+ *    position:fixed;inset:0 and keeps running under the strip, which is what a backdrop should do.
+ *
+ * 2. EVERYTHING position:fixed, ONE RULE EACH, because nothing on <body> reaches a fixed box.
+ *    There are exactly five in the app that carry content -- the tab bar, the toast, the gallery
+ *    viewer, the NCLEX overlay and the medical disclaimer -- counted from the stylesheet rather
+ *    than remembered (`#rc-authgate` is the sixth and does not exist in a native payload).
+ *    The viewer uses BORDERS, not padding: its top and bottom bars are position:absolute, and an
+ *    absolute box is laid out against its containing block's PADDING box -- the same trap this file
+ *    already records for .vtop -- so padding would move the picture and leave the buttons under
+ *    the strip. A border narrows the padding box itself, takes everything inside with it in one
+ *    declaration, and is painted in the viewer's own black so the backdrop still reaches the edge.
+ *
+ * 3. THE NARROW-SCREEN RULES, and this is the one that is not obvious. A Duo's outer display is
+ *    roughly 466 points wide with a strip of roughly 84 down the side, which leaves about 382 to
+ *    draw in. The app tightens itself below 405, 400 and 376px -- the mode toggle shrinks, two
+ *    audio controls drop so the scrubber keeps its 90px floor -- and it does that with media
+ *    queries. A media query reads the VIEWPORT, which is still 466. So with only (1) and (2) the
+ *    outer display would get the 466px arrangement squeezed into 382px, and no assertion about
+ *    insets would notice, because nothing is under the strip. env() cannot be used inside a media
+ *    query, and container queries would put layout containment on an ancestor of five fixed boxes.
+ *    So a few lines of script shift every `(max-width:Npx)` rule's threshold by the side insets,
+ *    in the CSSOM, at run time: `viewport <= N + insets` is `usable width <= N`, exactly. It
+ *    re-reads the insets on resize and rotation, and re-scans when a stylesheet is added -- the
+ *    NCLEX engine injects its own, with a 430px rule in it, the first time it opens.
+ *    With no side inset the shift is zero and NO rule is touched, so this is inert everywhere it
+ *    is not needed, the same way env() is.
+ *    min-width rules are deliberately left reading the viewport: every one of them widens a
+ *    container that is already capped by `max-width` inside the padded body, so they degrade to
+ *    the usable width by themselves, and the 1180px one has to agree with RC_WIDE in the script.
+ *    THE TEST FOR THIS IS AN EQUIVALENCE, not a list of properties: seventeen screens at 466px
+ *    with an 84px strip must be element-for-element identical to a plain 382px phone.
+ *
+ * 4. THE SIDEBAR, which is a bug this file introduced and nobody saw. `.nav{bottom:calc(14px +
+ *    env(...))}` below has no media query. Level 2 (v146) turns the nav into a rail with
+ *    `top:50%;bottom:auto` inside `@media (min-width:1180px)`. This block is appended LAST, so at
+ *    equal specificity it wins -- and an absolutely positioned box with top AND bottom set and
+ *    height auto is STRETCHED between them. Measured at 1366x1024: 287px of rail in the web tree,
+ *    498px in the payload, the five buttons huddled in its top half. It is in the Android build
+ *    on Play today and would have gone to iPad with the first iOS build that carries Level 2.
+ *    The lesson is the one the header already states, turned round: "appending one block that
+ *    overrides wins on cascade order at equal specificity" is true of EVERY later breakpoint as
+ *    well as the rules it meant to beat. A rule added here with no media query has to be checked
+ *    against each tier. verify_safe_area.js now measures the rail in the payload's own cascade;
+ *    verify_large_screen_l2.js could not have caught it, because it is right about the web tree.
+ *    The same audit found the two-pane LIST sliding under the iPad status bar once the page
+ *    scrolled (`position:sticky;top:0` on a box that starts below the inset), fixed here too.
+ *
+ * NONE OF THE DUO'S NUMBERS ARE IN THIS FILE, and that is the design rather than an omission.
+ * Apple publishes no inset values. The block reads whatever env() reports, on whichever side.
+ * What a session cannot show is that WKWebView reports that strip through env() at all -- there is
+ * no iOS, no WebKit and no Duo simulator here. If it reads 0 on the device while the app is drawn
+ * under the strip, this CSS is inert and the fix is on the native side; native/MAC-RUNBOOK.md has
+ * the check and the fallback.
  */
 'use strict';
 const fs = require('fs');
@@ -86,10 +156,20 @@ const MARK = 'rc-safe-area';
         console.error(`FAIL: usmle/index.html -- viewport tags ${nvp}, </head> ${nhd}, expected 1 and 1`);
         process.exit(1);
       }
+      /* The page's own rule is `body{padding:0 15px 15px}`. The first version of this block set
+         padding-top and padding-bottom to the bare insets, which quietly replaced the 15px at the
+         bottom with 0 wherever there is no home indicator. All four sides are now the shipped
+         value PLUS the inset, and the shipped value is asserted so it cannot drift under this. */
+      const UBODY = 'body{padding:0 15px 15px}';
+      if (u.split(UBODY).length - 1 !== 1) {
+        console.error('FAIL: usmle/index.html -- expected exactly one `' + UBODY + '`; the page\'s padding moved');
+        process.exit(1);
+      }
       const UBLOCK = `<style id="${MARK}">
-/* The status bar and home indicator. env() is 0 anywhere without an inset, so this is inert on
-   the web. This page has no fixed or sticky elements, so the body is the only thing to inset. */
-body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);}
+/* The status bar, the home indicator, and -- on a display that puts its status bar down the side
+   -- the left and right. env() is 0 anywhere without an inset, so this is inert on the web. This
+   page has no fixed or sticky elements, so the body is the only thing to inset. */
+body{padding:env(safe-area-inset-top) calc(15px + env(safe-area-inset-right)) calc(15px + env(safe-area-inset-bottom)) calc(15px + env(safe-area-inset-left));}
 </style>
 </head>`;
       const ub = u.length;
@@ -126,6 +206,20 @@ const EXPECT = [
   ['.ghead sticky 14px',    /\.ghead\{(?=[^}]*position:sticky;top:0)(?=[^}]*padding:14px 16px)/],
   ['.ahead sticky 14px',    /\.ahead\{(?=[^}]*position:sticky;top:0)(?=[^}]*padding:14px 16px 12px)/],
   ['.rxletter sticky',      /\.rxletter\{(?=[^}]*position:sticky;top:0)/],
+  /* Added 2026-12-01 with the side insets. Each is a shipped value the block below restates with
+     an inset added, or a rule it has to out-rank; if the design moves, fail here rather than pin
+     a stale number over it. */
+  ['body centres .app',       /\nbody\{[^}]*display:flex;justify-content:center/],
+  ['.nav is centred, 28px',   /\.nav\{position:fixed;left:50%;transform:translateX\(-50%\);bottom:14px;width:calc\(100% - 28px\);/],
+  ['.toast is centred, 100px',/\.toast\{position:fixed;left:50%;bottom:100px;/],
+  ['.vbot carries the bottom inset', /\.vbot\{position:absolute;bottom:0;left:0;right:0;[^}]*env\(safe-area-inset-bottom\)/],
+  ['.zhint sits at 96px',     /\.zhint\{position:absolute;bottom:96px;left:50%/],
+  ['.vslide height term',     /\.vslide\{width:min\(94%,calc\(\(100vh - 132px\)\/1\.5\),1024px\);width:min\(94%,calc\(\(100svh - 132px\)\/1\.5\),1024px\);/],
+  ['#rc-gate pads 22px',      /#rc-gate\{position:fixed;inset:0;[^}]*padding:22px;/],
+  ['.rc-gate-card is 88vh',   /\.rc-gate-card\{[^}]*max-height:88vh;/],
+  ['NCLEX overlay is fixed',  /#nclex-root\.nx-open \{\s*display:block;position:fixed;inset:0;|#nclex-root\.nx-open\{[^}]*position:fixed;inset:0;/],
+  ['Level 2 rail: left 16px', /@media \(min-width:1180px\)\{\s*body\{padding-left:200px;\}\s*\.nav\{\s*left:16px;right:auto;top:50%;bottom:auto;/],
+  ['Level 2 list pane sticks',/\.app\[data-pane="two"\] > #screen\{\s*grid-column:1;grid-row:1;min-width:0;[\s\S]{0,1500}?position:sticky;top:0;\s*max-height:100vh;/],
 ];
 
 /* `.res-wrap` appears TWICE in the file and only the first is real CSS. The second lives inside
@@ -148,10 +242,12 @@ for (const [what, re] of EXPECT) {
 if (bad) process.exit(1);
 
 const BLOCK = `<style id="${MARK}">
-/* iOS full-screen insets. env() is 0 wherever there is no inset, so this is inert on the web.
-   Added by scripts/add_safe_area.js -- see that file for why it is a block and not five edits. */
+/* Full-screen insets. env() is 0 wherever there is no inset, so this is inert on the web.
+   Added by scripts/add_safe_area.js -- see that file for why it is a block and not a set of edits,
+   and for the reasoning behind every rule here. */
+
+/* ---- TOP AND BOTTOM ---------------------------------------------------------------------- */
 .app{padding-top:env(safe-area-inset-top);}
-.nx-open{padding-top:env(safe-area-inset-top);}
 /* .vtop, not .viewer. The viewer's control bar is position:absolute;top:0, and an absolutely
    positioned box is laid out against its containing block's PADDING BOX -- whose top edge is above
    the padding -- so padding on .viewer does not move it. Padding the bar itself does. Its shipped
@@ -180,7 +276,164 @@ const BLOCK = `<style id="${MARK}">
 .nav{bottom:calc(14px + env(safe-area-inset-bottom));}
 .pad{padding-bottom:calc(112px + env(safe-area-inset-bottom));}
 .res-wrap{padding-bottom:calc(112px + env(safe-area-inset-bottom));}
+/* The toast sits 100px up so that it clears the tab bar. The bar moves up by the bottom inset, so
+   the toast has to as well, or it lands on the bar's top edge on every phone with a home
+   indicator. */
+.toast{bottom:calc(100px + env(safe-area-inset-bottom));}
+
+/* ---- LEFT AND RIGHT ---------------------------------------------------------------------- */
+/* A display that puts its status bar and camera down one side reports that strip as a left or
+   right inset. The two are NOT assumed equal. .app is centred by body's justify-content, so
+   padding the body centres it in what is left; .bg is fixed and keeps running under the strip. */
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);}
+/* Fixed boxes are placed against the viewport, so nothing on body reaches them. The tab bar and
+   the toast are centred with left:50% -- of the viewport -- and move by half the DIFFERENCE between
+   the two insets, which is what re-centres them in the space that remains. */
+.nav{left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+ width:calc(100% - 28px - env(safe-area-inset-left) - env(safe-area-inset-right));}
+.toast{left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);}
+
+/* ---- THE THREE FULL-SCREEN OVERLAYS -------------------------------------------------------- */
+/* THE VIEWER TAKES BORDERS, NOT PADDING. Its top and bottom bars are position:absolute, laid out
+   against the PADDING box, so padding would move the picture and leave the close button under
+   the strip. A border narrows the padding box itself and takes every child with it. It is the
+   viewer's own background colour, so the backdrop still reaches the edge of the glass and a tap
+   in the strip still lands on the viewer rather than on the page behind it. */
+.viewer{border-left:env(safe-area-inset-left) solid #02040a;border-right:env(safe-area-inset-right) solid #02040a;}
+/* The page is sized to leave 132px for the two bars. The bars grow by the top and bottom insets,
+   so the allowance does too. Both forms, vh then svh, exactly as the shipped rule carries them. */
+.vslide{width:min(94%,calc((100vh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom))/1.5),1024px);width:min(94%,calc((100svh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom))/1.5),1024px);}
+.zhint{bottom:calc(96px + env(safe-area-inset-bottom));}
+/* NCLEX scrolls inside itself and has no pinned children, so padding is enough. The selector
+   carries the id because the engine's own stylesheet is injected LATER than this block. */
+#nclex-root.nx-open{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+/* The medical disclaimer is the first thing a new install shows and its accept button is the
+   only way past it. 22px is its shipped padding on every side.
+   THE body PREFIX IS LOAD-BEARING. #rc-gate's own rule is not in the head: it is in the about-css
+   stylesheet, which sits in the BODY, 5,000 lines after this block -- so at equal specificity it
+   wins and this rule did nothing. Measured: the first cut passed on every device with room to
+   spare and failed on the two where the strip actually reached the card. "This block is last in
+   the cascade" is true of the head and of nothing else. */
+body #rc-gate{padding:calc(22px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(22px + env(safe-area-inset-left));}
+body .rc-gate-card{max-height:calc(88vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));}
+
+/* ---- THE SIDEBAR AND THE TWO PANES, 1180px AND UP ------------------------------------------ */
+/* EVERY UNSCOPED RULE ABOVE ALSO APPLIES HERE, and this block is last in the cascade, so each one
+   beats the Level 2 rule of the same specificity. Three of them must not.
+   .nav: Level 2 makes it a rail with top:50% and bottom:auto. The bottom inset above put a bottom
+   back on it, and a box with top AND bottom and height auto is stretched between them -- 287px of
+   rail measured 498. bottom, left and width are restated here for the rail. */
+@media (min-width:1180px){
+  body{padding-left:calc(200px + env(safe-area-inset-left));}
+  .nav{left:calc(16px + env(safe-area-inset-left));width:168px;bottom:auto;}
+  /* The list pane is sticky at top:0 with its own overflow. .app's padding starts it below the
+     status bar, but once the page scrolls it pins to the top of the VIEWPORT and its first rows
+     slide under the clock. Pin it below the inset, and take the inset off its height. */
+  .app[data-pane="two"] > #screen{top:env(safe-area-inset-top);max-height:calc(100vh - env(safe-area-inset-top));}
+  /* Inside that pane the grow-upward bars are wrong: the pane is its own scrollport, so a bar
+     whose natural position is above it gets pushed DOWN to it and keeps the extra padding as dead
+     space. The pane already sits below the inset; its bars go back to their shipped padding. */
+  .app[data-pane="two"] > #screen .topbar,
+  .app[data-pane="two"] > #screen .dtop,
+  .app[data-pane="two"] > #screen .qhead,
+  .app[data-pane="two"] > #screen .ghead,
+  .app[data-pane="two"] > #screen .ahead{margin-top:0;}
+  .app[data-pane="two"] > #screen .topbar{padding-top:14px;}
+  .app[data-pane="two"] > #screen .dtop{padding-top:12px;}
+  .app[data-pane="two"] > #screen .qhead{padding-top:14px;}
+  .app[data-pane="two"] > #screen .ghead{padding-top:14px;}
+  .app[data-pane="two"] > #screen .ahead{padding-top:14px;}
+  .app[data-pane="two"] > #screen .rxletter{top:0;}
+}
 </style>`;
+
+/* The narrow-screen media queries read the viewport; with an inset down one side the viewport is
+   wider than the space there is to draw in. See point 3 of the 2026-12-01 note in the header.
+   ASCII only, like everything inlined into index.html: audit_font_coverage.py reads the file raw. */
+const SCRIPT = `<script id="${MARK}-js">
+/* Added by scripts/add_safe_area.js. A media query reads the VIEWPORT. With a status bar down one
+   side of the display the viewport is wider than the room there is to draw in, so the rules that
+   tighten the layout on a narrow phone -- (max-width:405px) and its neighbours -- do not fire when
+   they should. This shifts each of those thresholds by the left and right insets, in the CSSOM:
+   viewport <= N + insets is the same statement as usable width <= N.
+   With no side inset the shift is zero and no rule is touched. */
+(function(){
+  var probe=null, known=[], timer=0;
+  var PRISTINE=/^\\s*\\(\\s*max-width\\s*:\\s*(\\d+(?:\\.\\d+)?)px\\s*\\)\\s*$/;
+  function read(){
+    if(!probe){
+      if(!document.body) return null;
+      probe=document.createElement('div');
+      probe.id='rc-inset-probe';
+      probe.setAttribute('aria-hidden','true');
+      probe.style.cssText='position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;'+
+        'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+      document.body.appendChild(probe);
+    }
+    var c=getComputedStyle(probe);
+    return {top:parseFloat(c.paddingTop)||0,right:parseFloat(c.paddingRight)||0,
+            bottom:parseFloat(c.paddingBottom)||0,left:parseFloat(c.paddingLeft)||0};
+  }
+  function scan(){
+    var sheets=document.styleSheets;
+    for(var i=0;i<sheets.length;i++){
+      var rules=null;
+      try{ rules=sheets[i].cssRules; }catch(e){}
+      if(!rules) continue;
+      for(var j=0;j<rules.length;j++){
+        var r=rules[j];
+        if(!r.media||!r.cssRules) continue;
+        var seen=false;
+        for(var k=0;k<known.length;k++){ if(known[k].r===r){ seen=true; break; } }
+        if(seen) continue;
+        /* Only the untouched form is recognised. A shifted rule carries a second clause, so it
+           can never be read back as a new rule and shifted twice. */
+        var m=PRISTINE.exec(r.media.mediaText);
+        if(m) known.push({r:r,n:parseFloat(m[1]),s:0});
+      }
+    }
+  }
+  function apply(){
+    var i=read();
+    if(!i) return;
+    var s=Math.round(i.left+i.right);
+    scan();
+    for(var k=0;k<known.length;k++){
+      var e=known[k];
+      if(e.s===s) continue;
+      try{
+        e.r.media.mediaText=s?'(max-width:'+(e.n+s)+'px) and (min-width:0px)':'(max-width:'+e.n+'px)';
+        e.s=s;
+      }catch(x){}
+    }
+  }
+  function soon(){ apply(); clearTimeout(timer); timer=setTimeout(apply,300); }
+  /* One line to read on a device, from Safari's Web Inspector or chrome://inspect: the four insets
+     the page was actually given, the room that leaves, and how many rules were moved. */
+  window.rcSafeArea=function(){
+    var i=read()||{top:0,right:0,bottom:0,left:0}, n=0;
+    for(var k=0;k<known.length;k++) if(known[k].s) n++;
+    return {top:i.top,right:i.right,bottom:i.bottom,left:i.left,viewport:window.innerWidth,
+            usable:window.innerWidth-i.left-i.right,rulesFound:known.length,rulesShifted:n};
+  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',apply);
+  else apply();
+  window.addEventListener('load',apply);
+  window.addEventListener('pageshow',apply);
+  window.addEventListener('resize',soon);
+  window.addEventListener('orientationchange',soon);
+  try{ if(screen.orientation&&screen.orientation.addEventListener) screen.orientation.addEventListener('change',soon); }catch(e){}
+  /* The NCLEX engine injects its own stylesheet the first time it opens, long after load. */
+  try{ new MutationObserver(apply).observe(document.head,{childList:true}); }catch(e){}
+})();
+</script>`;
+if (/[^\x00-\x7f]/.test(BLOCK + SCRIPT)) { console.error('FAIL: the safe-area block contains a non-ASCII character'); process.exit(1); }
+{
+  /* The script must parse. It is the first JavaScript this file has ever written into the page,
+     and a syntax error here is an app with no layout fix and a console error on every launch. */
+  const body = SCRIPT.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, '');
+  try { new Function(body); } catch (e) { console.error('FAIL: the safe-area script does not parse: ' + e.message); process.exit(1); }
+}
 
 /* NOT `</head>`: there are two, and the second is inside a JS string array that builds the
    printable report document. Anchor on the real one, which is the only one followed by a newline
@@ -192,8 +445,8 @@ if (n !== 1) { console.error(`expected exactly 1 head-close anchor, found ${n}`)
 const before = s.length;
 /* Declared, because it is an INTRA-LINE edit: the shipped `</style></head>` are on one line and
    the block goes between them, so the line itself changes even though nothing is lost. */
-RC.step('the safe-area stylesheet before </head>', ANCHOR, '</style>\n' + BLOCK + '\n</head>\n<body>');
-s = s.replace(ANCHOR, '</style>\n' + BLOCK + '\n</head>\n<body>');
+RC.step('the safe-area stylesheet and script before </head>', ANCHOR, '</style>\n' + BLOCK + '\n' + SCRIPT + '\n</head>\n<body>');
+s = s.replace(ANCHOR, '</style>\n' + BLOCK + '\n' + SCRIPT + '\n</head>\n<body>');
 RC.assert(RC_BEFORE, s);
 fs.writeFileSync(FILE, s);
 
@@ -201,7 +454,7 @@ fs.writeFileSync(FILE, s);
    from here. Say so rather than leaving half the fix implied. */
 console.log('--- add_safe_area.js ---');
 for (const [what] of EXPECT) console.log(`  ok    ${what}`);
-console.log(`  inset rules appended before </head>`);
+console.log(`  inset rules and the threshold-shifting script appended before </head>`);
 console.log(`index.html: ${before} -> ${s.length} bytes (+${s.length - before})`);
 console.log('');
 if (PLATFORM !== 'android') {

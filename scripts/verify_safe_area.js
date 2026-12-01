@@ -1,0 +1,581 @@
+#!/usr/bin/env node
+/* verify_safe_area.js <native-payload-root> [--only <device-substring>] [--verbose]
+ *
+ * The guard for scripts/add_safe_area.js: nothing a reader can see or tap may sit under a part of
+ * the screen the system has claimed -- the status bar, the home indicator, a camera, or (new with
+ * iPhone Duo) a VERTICAL strip down one side of the display.
+ *
+ * RUN IT AGAINST THE PAYLOAD BUILT BEFORE 2026-12-01 AND IT FAILS -- 132 of 1,154 checks, measured
+ * against a v150 payload built with the scripts as they stood that morning (50 on each closed-Duo
+ * device, 15 on the iPad in landscape, the rest in the viewer, the overlays and the equivalence).
+ * In two unrelated ways, which is why it exists:
+ *
+ *   1. The iPad sidebar is stretched to nearly twice its height. add_safe_area.js sets
+ *      `.nav{bottom:calc(14px + env(...))}` with no media query; Level 2 (v146) turns the nav into
+ *      a rail with `top:50%;bottom:auto` inside `@media (min-width:1180px)`; the safe-area block is
+ *      appended LAST, so at equal specificity it wins, and an absolutely positioned box with top
+ *      AND bottom set and height auto is stretched between them. 287px of rail became 498. It is
+ *      in the Android build on Play today and would have been in the first iPad build with Level 2.
+ *      NOTHING CAUGHT IT because verify_large_screen_l2.js measures the rail's x and width and is
+ *      run against the WEB tree's cascade; the payload has one more stylesheet than the web does.
+ *   2. With an inset on the left or right, everything renders under it. The block handled top and
+ *      bottom only, which was the whole problem on every iPhone until a phone shipped with its
+ *      status bar down the side.
+ *
+ * HOW IT MEASURES. Chromium's DevTools protocol can set the safe-area insets
+ * (Emulation.setSafeAreaInsetsOverride), and env(safe-area-inset-*) then resolves to them for real
+ * -- measured, 158.0.8127: an override of 11/84/21/7 reads back as 11px 84px 21px 7px through
+ * getComputedStyle. So this is the page's own CSS reacting to real env() values, not a copy of the
+ * stylesheet with numbers substituted in.
+ *
+ * WHAT COUNTS AS "SOMETHING A READER CAN SEE". A content leaf: an element that owns text, or is an
+ * image, an icon, a form control or a tap target. Each one's rectangle is first clipped by every
+ * ancestor that clips (a horizontally scrolling chip row legitimately has children far outside the
+ * screen), and what is left must be inside the safe rectangle. Backgrounds are deliberately not
+ * leaves: a backdrop SHOULD run under the status bar, and a check that flagged it would train
+ * whoever reads this to ignore the output.
+ *
+ * THE DEVICES. Real numbers where they exist, a MODEL where they do not, and the difference is
+ * marked on every line of output:
+ *
+ *   measured  iPhone 17 Pro Max portrait: the physician read 62px top / 34px bottom off the
+ *             simulator on 2026-08-18 (MAC-RUNBOOK 3c).
+ *   typical   iPhone landscape and both iPads: the usual UIKit values for those classes.
+ *   MODEL     iPhone Duo, all four. Apple publishes NO inset values for it (checked 2026-12-01 --
+ *             the prepare page, the HIG page and tech talk 111461 give none). What is published:
+ *             screenshot sizes of 1398x2034 (outer) and 2007x2853 (inner), which at 3x are
+ *             466x678 and 669x951 points; that the outer display puts the status bar, Dynamic
+ *             Island and bars VERTICALLY on the trailing edge; that the inner display keeps
+ *             horizontal bars in portrait and side controls in landscape; and "avoid assuming that
+ *             insets on opposite sides are equal". The 84px strip is 466 minus the 382px a search
+ *             summary attributed to WebKit for Safari's viewport there -- unverified.
+ *             SO THE CSS MUST NOT DEPEND ON ANY OF THESE NUMBERS, and the device list is built to
+ *             prove that rather than assume it: the strip is tried on the right AND on the left,
+ *             and there is a deliberately lopsided device (30 left, 90 right) that is no real
+ *             product at all.
+ *
+ * WHAT IS CHECKED, per device and per screen:
+ *
+ *   A  nothing overflows sideways (scrollWidth <= innerWidth)
+ *   B  no content leaf in the left or right strip
+ *   C  at rest, no content leaf in the top strip
+ *   D  the tab bar is entirely inside the safe rectangle
+ *   E  at the END of a page, the last thing on it is clear of the tab bar. `.res-wrap` once shipped
+ *      without that clearance and the final row of every resident page sat under the bar.
+ *   F  SCROLLED, a pinned header's contents are still below the top strip. Sticky bars pin to the
+ *      scrollport, which ignores the padding that protected them at rest -- reported from a device
+ *      on the quiz screen in August.
+ *   G  the sidebar (1180px and up) hugs its buttons. This is failure 1 above.
+ *   H  the overlays -- gallery viewer, NCLEX, the medical disclaimer -- keep their own contents
+ *      inside the safe rectangle. They are position:fixed;inset:0, so nothing on <body> reaches
+ *      them and each needs its own rule.
+ *   I  the USMLE module, which is a separate document with its own <head>.
+ *
+ *   J  THE EQUIVALENCE, and it is the strongest check here. A 466px display with an 84px strip has
+ *      382px to draw in. The app has media queries that adapt it below 405, 400 and 376px -- the
+ *      mode toggle tightens, two audio controls drop -- and a media query reads the VIEWPORT, which
+ *      is still 466. So without help the outer display gets the 466px layout squeezed into 382.
+ *      add_safe_area.js shifts every max-width threshold by the side insets at run time, and this
+ *      asserts the consequence directly: the geometry of the screen at (466 wide, 84 strip) is
+ *      IDENTICAL, element for element, to a plain 382px phone. Not similar. If one rule were missed
+ *      -- in the stylesheet or in CSS injected later by the NCLEX engine -- one rectangle differs.
+ *
+ *      It also injects a stylesheet AFTER load and asserts its max-width rule is found, shifted
+ *      and takes effect -- three parts of this app add their own <style> when first needed.
+ *
+ *   L  A FOLD IN THE MIDDLE OF A SESSION. Apple, of this device: "Reading the size once at launch
+ *      ... isn't enough, because a fold can resize your app in the middle of a session." Closed
+ *      with the strip on the right, opened (no strip, ordinary bars), closed again with the strip
+ *      on the LEFT: the thresholds must shift, return to exactly where they shipped, and shift
+ *      again; the reader must still be on the same condition; nothing may overflow.
+ *
+ *   K  zero page errors.
+ *
+ * WHAT THIS CANNOT SHOW. Whether WKWebView on an iPhone Duo reports the side strip through env()
+ * at all, and what the numbers are. There is no iOS, no WebKit and no Duo simulator in a session.
+ * If it reports 0 while still drawing under the strip, this suite stays green and the app is
+ * wrong; native/MAC-RUNBOOK.md has the three-line check to run in Safari's Web Inspector against
+ * the simulator, and what to do if it reads 0.
+ *
+ * Own sim on 8981. A payload only: the block it checks is written by the payload chain.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const { spawn } = require('child_process');
+
+const HERE = __dirname;
+const ROOT = process.argv[2];
+if (!ROOT) { console.error('usage: verify_safe_area.js <native-payload-root> [--only <device>] [--verbose]'); process.exit(2); }
+const oAt = process.argv.indexOf('--only');
+const ONLY = oAt > -1 ? process.argv[oAt + 1] : null;
+const VERBOSE = process.argv.includes('--verbose');
+
+let pw;
+try { pw = require(path.join(HERE, 'lib', 'pw.js')); } catch (e) { console.error(e.message); process.exit(2); }
+let chromium;
+try { ({ chromium } = pw.load()); } catch (e) { console.error(e.message); process.exit(2); }
+const { seedAuth } = require(path.join(HERE, 'rc_test_auth.js'));
+
+const PORT = 8981;
+
+/* [name, provenance, width, height, {top,right,bottom,left}] */
+const DEVICES = [
+  ['iPhone 17 Pro Max, portrait',        'measured', 440, 956,  { top: 62, right: 0,  bottom: 34, left: 0 }],
+  ['iPhone 17 Pro Max, landscape',       'typical',  956, 440,  { top: 0,  right: 62, bottom: 21, left: 62 }],
+  ['iPad 11", portrait',                 'typical',  834, 1210, { top: 24, right: 0,  bottom: 20, left: 0 }],
+  ['iPad 13", landscape',                'typical',  1366, 1024, { top: 24, right: 0, bottom: 20, left: 0 }],
+  ['iPhone Duo closed, strip right',     'MODEL',    466, 678,  { top: 0,  right: 84, bottom: 21, left: 0 }],
+  ['iPhone Duo closed, strip left',      'MODEL',    466, 678,  { top: 0,  right: 0,  bottom: 21, left: 84 }],
+  ['iPhone Duo open, portrait',          'MODEL',    669, 951,  { top: 54, right: 0,  bottom: 21, left: 0 }],
+  ['iPhone Duo open, landscape, right',  'MODEL',    951, 669,  { top: 0,  right: 84, bottom: 21, left: 0 }],
+  ['iPhone Duo open, landscape, left',   'MODEL',    951, 669,  { top: 0,  right: 0,  bottom: 21, left: 84 }],
+  ['lopsided (no real device)',          'stress',   700, 800,  { top: 10, right: 90, bottom: 10, left: 30 }],
+];
+
+/* How each screen is reached. `detail` uses chf because it carries a narrated-audio bar, and the
+   audio bar is the control with the least room to spare: two of its buttons drop at 400px. */
+const SCREENS = [
+  ['library',   p => p.evaluate(() => root('library'))],
+  ['detail',    p => p.evaluate(() => { root('library'); go('detail', 'chf'); })],
+  ['quiz',      p => p.evaluate(() => { root('library'); go('detail', 'dvt'); go('quiz', 'dvt'); })],
+  ['gallery',   p => p.evaluate(() => { root('library'); go('detail', 'dvt'); go('gallery', 'dvt'); })],
+  ['galleries', p => p.evaluate(() => { root('library'); go('galleries'); })],
+  ['rx',        p => p.evaluate(() => root('rx'))],
+  ['rxdrug',    p => p.evaluate(() => root('rx')).then(() => p.waitForTimeout(300))
+                      .then(() => p.evaluate(() => { const c = document.querySelector('#screen .rxcard'); if (c) c.click(); }))],
+  ['calc',      p => p.evaluate(() => root('calc'))],
+  ['calcone',   p => p.evaluate(() => { root('calc'); go('calcone', 'bmi'); })],
+  ['res',       p => p.evaluate(() => root('res'))],
+  ['resspec',   p => p.evaluate(() => { root('res'); go('resspec', 'em'); })],
+  ['clinupd',   p => p.evaluate(() => { root('library'); go('clinupd'); })],
+  ['or',        p => p.evaluate(() => root('or'))],
+  ['about',     p => p.evaluate(() => { root('library'); go('about'); })],
+  ['account',   p => p.evaluate(() => { root('library'); go('account'); })],
+  ['terms',     p => p.evaluate(() => { root('library'); go('terms'); })],
+  ['review',    p => p.evaluate(() => { root('library'); go('review'); })],
+];
+
+/* ------------------------------------------------------------------------------------------- */
+function portFree(port) {
+  return new Promise(res => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/', timeout: 1500 }, r => { r.resume(); res(false); });
+    req.on('error', () => res(true));
+    req.on('timeout', () => { req.destroy(); res(true); });
+  });
+}
+function waitFor(port) {
+  return new Promise((res, rej) => {
+    let tries = 0;
+    const tick = () => {
+      http.get({ host: '127.0.0.1', port, path: '/' }, r => { r.resume(); res(); })
+        .on('error', () => (++tries > 80 ? rej(new Error('sim did not start')) : setTimeout(tick, 150)));
+    };
+    tick();
+  });
+}
+
+/* Runs in the page. Returns every content leaf under `rootSel`, clipped by its clipping ancestors,
+   as {s: a short selector, x0,x1,y0,y1, fixed: whether it is inside a fixed/sticky box}. */
+const LEAVES = `(function(rootSel){
+  var out=[], W=innerWidth, H=innerHeight;
+  var rootEl = rootSel ? document.querySelector(rootSel) : document.body;
+  if(!rootEl) return out;
+  function name(e){
+    var s=e.tagName.toLowerCase();
+    if(e.id) s+='#'+e.id;
+    var c=(typeof e.className==='string'?e.className:(e.className&&e.className.baseVal)||'').trim().split(/\\s+/).filter(Boolean).slice(0,2).join('.');
+    if(c) s+='.'+c;
+    return s;
+  }
+  var all=rootEl.querySelectorAll('*');
+  for(var i=0;i<all.length;i++){
+    var e=all[i];
+    if(e.closest('.bg')) continue;                       /* the decorative backdrop */
+    if(e.closest('#rc-inset-probe')) continue;
+    var tag=e.tagName;
+    var own=false;
+    for(var n=e.firstChild;n;n=n.nextSibling){ if(n.nodeType===3 && n.textContent.trim()){ own=true; break; } }
+    var isSvgRoot = (tag==='svg' || tag==='SVG') && !(e.parentElement && e.parentElement.closest('svg'));
+    if(!own && !/^(IMG|CANVAS|VIDEO|INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag) && !isSvgRoot && !e.hasAttribute('onclick')) continue;
+    if(e.closest('svg') && !isSvgRoot) continue;         /* the inside of an icon is the icon */
+    var cs=getComputedStyle(e);
+    if(cs.display==='none'||cs.visibility!=='visible') continue;
+    var r=e.getBoundingClientRect();
+    if(r.width<1||r.height<1) continue;
+    var x0=r.left,x1=r.right,y0=r.top,y1=r.bottom, hidden=false, pinned=false, a=e;
+    while(a && a!==document.documentElement){
+      var c=(a===e)?cs:getComputedStyle(a);
+      if(parseFloat(c.opacity)<0.05){ hidden=true; break; }
+      if(c.position==='fixed'||c.position==='sticky') pinned=true;
+      if(a!==e && (c.overflowX!=='visible'||c.overflowY!=='visible')){
+        var ar=a.getBoundingClientRect();
+        if(c.overflowX!=='visible'){ x0=Math.max(x0,ar.left); x1=Math.min(x1,ar.right); }
+        if(c.overflowY!=='visible'){ y0=Math.max(y0,ar.top); y1=Math.min(y1,ar.bottom); }
+      }
+      if(c.position==='fixed') break;                    /* nothing above a fixed box clips it */
+      a=a.parentElement;
+    }
+    if(hidden) continue;
+    if(x1-x0<1||y1-y0<1) continue;
+    out.push({s:name(e), x0:x0, x1:x1, y0:y0, y1:y1, pinned:pinned});
+  }
+  return out;
+})`;
+
+/* The geometry of everything under .app and the tab bar, relative to the left edge of the safe
+   rectangle, as one string. Two renderings that are the same layout produce the same string. */
+const GEOM = `(function(L){
+  var rows=[];
+  function add(e){
+    var cs=getComputedStyle(e);
+    if(cs.display==='none') return;
+    var r=e.getBoundingClientRect();
+    var c=(typeof e.className==='string'?e.className:'').trim().split(/\\s+/).slice(0,2).join('.');
+    /* A box that is not rendered reports 0,0,0,0 -- at the ORIGIN, not at the safe edge -- so its
+       x must not be measured from L or every hidden element "moves" by the width of the strip. */
+    if(r.width===0&&r.height===0){ rows.push(e.tagName+'.'+c+':-'); return; }
+    rows.push(e.tagName+'.'+c+':'+Math.round(r.left-L)+','+Math.round(r.top)+','+Math.round(r.width)+','+Math.round(r.height)+','+cs.fontSize+','+cs.paddingLeft+','+cs.paddingTop);
+  }
+  document.querySelectorAll('.app *, .nav, .nav *').forEach(add);
+  return rows.join('|');
+})`;
+
+let pass = 0, fail = 0;
+const failures = [];
+/* Devices run concurrently, so each one writes to its own buffer and is printed whole. */
+const tally = (out, good, what, detail) => {
+  if (good) pass++; else { fail++; failures.push(what + (detail ? '   ' + detail : '')); }
+  if (!good || VERBOSE) out.push(`  ${good ? 'ok  ' : 'FAIL'} ${what}${detail ? '   ' + detail : ''}`);
+};
+const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.round(l.x1)} x ${Math.round(l.y0)}..${Math.round(l.y1)}]`).join(', ')
+  + (v.length > 3 ? ` (+${v.length - 3} more)` : '');
+
+(async () => {
+  console.log('--- verify_safe_area.js ---');
+  console.log(`  ${ROOT}`);
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  if (!html.includes('id="rc-safe-area"')) {
+    console.error('  this tree has no rc-safe-area block: it is a WEB tree, not a native payload.');
+    console.error('  Build one first:  node scripts/build_native_payload.js <web-clone> <out> --platform ios');
+    process.exit(2);
+  }
+  if (!(await portFree(PORT))) { console.error(`port ${PORT} is already serving something`); process.exit(2); }
+  const sim = spawn(process.execPath, [path.join(HERE, 'netlifysim.js'), ROOT, String(PORT)], { stdio: 'ignore' });
+  let browser;
+  const allErrs = [];
+
+  async function open(W, H, insets, pathname) {
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, reducedMotion: 'reduce' });
+    await seedAuth(ctx);
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', e => errs.push(String(e)));
+    const cdp = await ctx.newCDPSession(page);
+    const full = Object.assign({ top: 0, right: 0, bottom: 0, left: 0 }, insets || {});
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: full });
+    await page.goto(`http://127.0.0.1:${PORT}/${pathname || ''}`, { waitUntil: 'networkidle' });
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: full });
+    return { ctx, page, errs, cdp };
+  }
+  const dismiss = async page => {
+    await page.evaluate(() => { const g = document.getElementById('rc-gate-ok'); if (g) g.click(); });
+    await page.waitForFunction(() => typeof go === 'function' && typeof byId === 'object' && Object.keys(byId).length > 100, null, { timeout: 30000 });
+    await page.waitForTimeout(350);
+  };
+
+  /* ---------------------------------------------------------------------------- one device */
+  async function runDevice([name, prov, W, H, ins]) {
+    const out = ['', `${name} [${prov}] ${W}x${H} t${ins.top} r${ins.right} b${ins.bottom} l${ins.left}`];
+    let bad0 = 0;
+    const ok = (good, what, detail) => { if (!good) bad0++; tally(out, good, what, detail); };
+    const safe = { x0: ins.left, x1: W - ins.right, y0: ins.top, y1: H - ins.bottom };
+    const side = l => l.x0 < safe.x0 - 0.75 || l.x1 > safe.x1 + 0.75;
+
+    /* ---- H: the disclaimer, which is the first thing a new install shows --------------------- */
+    {
+      const { ctx, page, errs } = await open(W, H, ins);
+      await page.waitForSelector('#rc-gate', { timeout: 20000 }).catch(() => {});
+      await page.waitForTimeout(300);
+      const lv = await page.evaluate(`${LEAVES}('#rc-gate')`);
+      const bad = lv.filter(l => side(l) || l.y0 < safe.y0 - 0.75 || l.y1 > safe.y1 + 0.75);
+      ok(lv.length > 3 && bad.length === 0, `${name}: H the medical disclaimer is inside the safe rectangle`,
+         lv.length <= 3 ? `only ${lv.length} leaves found in #rc-gate` : (bad.length ? fmt(bad) : ''));
+      /* Scrolled into view first: on a short landscape screen the card scrolls inside itself and
+         the button starts below its fold, which is reachable and is not what this is testing. */
+      const btn = await page.evaluate(() => { const b = document.getElementById('rc-gate-ok'); if (!b) return null;
+        b.scrollIntoView({ block: 'center' });
+        const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return { hit: !!(e && (e === b || b.contains(e))), box: [r.left, r.right, r.top, r.bottom] }; });
+      ok(!!btn && btn.hit, `${name}: H the disclaimer's accept button can be tapped`);
+      if (btn) ok(btn.box[0] >= safe.x0 - 0.75 && btn.box[1] <= safe.x1 + 0.75 && btn.box[2] >= safe.y0 - 0.75 && btn.box[3] <= safe.y1 + 0.75,
+         `${name}: H ...and it is inside the safe rectangle`, btn.box.map(Math.round).join(','));
+      allErrs.push(...errs.map(e => `${name} gate: ${e}`));
+      await ctx.close();
+    }
+
+    const { ctx, page, errs } = await open(W, H, ins);
+    await dismiss(page);
+
+    /* ---- A-G: every screen ------------------------------------------------------------------- */
+    for (const [view, show] of SCREENS) {
+      try { await show(page); } catch (e) { ok(false, `${name} / ${view}: opens`, e.message.split('\n')[0]); continue; }
+      await page.waitForTimeout(450);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(100);
+
+      const m = await page.evaluate(() => {
+        const n = document.querySelector('.nav'); const nr = n ? n.getBoundingClientRect() : null;
+        const btn = n ? [...n.querySelectorAll('button')].map(b => b.getBoundingClientRect()) : [];
+        return { sw: document.documentElement.scrollWidth, iw: innerWidth,
+          nav: nr && getComputedStyle(n).display !== 'none' ? { x0: nr.left, x1: nr.right, y0: nr.top, y1: nr.bottom,
+            dir: getComputedStyle(n).flexDirection, lastBtn: btn.length ? Math.max(...btn.map(b => b.bottom)) : null,
+            firstBtn: btn.length ? Math.min(...btn.map(b => b.top)) : null } : null };
+      });
+      ok(m.sw <= m.iw + 0.5, `${name} / ${view}: A no sideways overflow`, `${m.sw}/${m.iw}`);
+
+      const lv = await page.evaluate(`${LEAVES}(null)`);
+      const sideBad = lv.filter(side);
+      ok(sideBad.length === 0, `${name} / ${view}: B nothing in the side strips`, sideBad.length ? fmt(sideBad) : '');
+      const topBad = lv.filter(l => l.y0 < safe.y0 - 0.75 && l.y1 > 0);
+      ok(topBad.length === 0, `${name} / ${view}: C nothing in the top strip at rest`, topBad.length ? fmt(topBad) : '');
+
+      if (m.nav) {
+        const n = m.nav;
+        ok(n.x0 >= safe.x0 - 0.75 && n.x1 <= safe.x1 + 0.75 && n.y0 >= safe.y0 - 0.75 && n.y1 <= safe.y1 + 0.75,
+           `${name} / ${view}: D the tab bar is inside the safe rectangle`,
+           `[${Math.round(n.x0)}..${Math.round(n.x1)} x ${Math.round(n.y0)}..${Math.round(n.y1)}] safe [${safe.x0}..${safe.x1} x ${safe.y0}..${safe.y1}]`);
+        if (n.dir === 'column' && n.lastBtn !== null) {
+          const slackBelow = n.y1 - n.lastBtn, slackAbove = n.firstBtn - n.y0;
+          ok(Math.abs(slackBelow - slackAbove) <= 2 && slackBelow <= 16,
+             `${name} / ${view}: G the sidebar hugs its buttons`,
+             `${Math.round(slackAbove)}px above the first, ${Math.round(slackBelow)}px below the last, rail ${Math.round(n.y1 - n.y0)}px tall`);
+        }
+      }
+
+      /* F: scrolled. Only meaningful where the page is long enough to scroll. */
+      const scrolled = await page.evaluate(() => { window.scrollTo(0, 420); return window.scrollY; });
+      if (scrolled > 200) {
+        await page.waitForTimeout(140);
+        const lv2 = await page.evaluate(`${LEAVES}(null)`);
+        const pinnedBad = lv2.filter(l => l.pinned && l.y0 < safe.y0 - 0.75 && l.y1 > 0);
+        ok(pinnedBad.length === 0, `${name} / ${view}: F pinned headers stay below the top strip when scrolled`,
+           pinnedBad.length ? fmt(pinnedBad) : '');
+        const side2 = lv2.filter(side);
+        ok(side2.length === 0, `${name} / ${view}: B nothing in the side strips, scrolled`, side2.length ? fmt(side2) : '');
+      }
+
+      /* E: the end of the page against a bottom tab bar. */
+      if (m.nav && m.nav.dir !== 'column') {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await page.waitForTimeout(140);
+        const end = await page.evaluate(`(function(){
+          var lv=${LEAVES}(null), n=document.querySelector('.nav').getBoundingClientRect();
+          var flow=lv.filter(function(l){return !l.pinned && l.y1>0 && l.y0<innerHeight;});
+          var low=flow.reduce(function(a,l){return (!a||l.y1>a.y1)?l:a;},null);
+          return {navTop:n.top, low:low};
+        })()`);
+        if (end.low) ok(end.low.y1 <= end.navTop + 0.75, `${name} / ${view}: E the end of the page clears the tab bar`,
+           `${end.low.s} ends at ${Math.round(end.low.y1)}, the bar starts at ${Math.round(end.navTop)}`);
+      }
+    }
+
+    /* ---- H: the gallery viewer ---------------------------------------------------------------- */
+    await page.evaluate(() => { window.scrollTo(0, 0); root('library'); go('detail', 'dvt'); go('gallery', 'dvt'); openViewer('dvt', 0); });
+    await page.waitForTimeout(700);
+    {
+      const lv = await page.evaluate(`${LEAVES}('#viewer')`);
+      const bad = lv.filter(l => side(l) || l.y0 < safe.y0 - 0.75 || l.y1 > safe.y1 + 0.75);
+      ok(lv.length > 5 && bad.length === 0, `${name}: H the gallery viewer keeps its page and controls inside the safe rectangle`,
+         lv.length <= 5 ? `only ${lv.length} leaves in #viewer` : (bad.length ? fmt(bad) : ''));
+      /* The page itself must not be hidden behind the two bars, which grow by the insets. */
+      const fit = await page.evaluate(() => { const q = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
+        const f = q('#vframe'), t = q('#vtop'), b = q('#vdots'); return f && t && b ? { top: f.top, bottom: f.bottom, barBottom: t.bottom, dotsTop: b.top, w: f.width } : null; });
+      ok(!!fit && fit.w > 120, `${name}: H the viewer still shows a usable page`, fit ? `${Math.round(fit.w)}px wide` : 'no frame');
+      /* and the backdrop still reaches every edge: a viewer that merely shrank shows the page behind it */
+      const edges = await page.evaluate(() => [[2, innerHeight / 2], [innerWidth - 3, innerHeight / 2]].map(([x, y]) => {
+        const e = document.elementFromPoint(x, y); return !!(e && e.closest('#viewer')); }));
+      ok(edges.every(Boolean), `${name}: H the viewer's backdrop still covers both side edges`, JSON.stringify(edges));
+      await page.evaluate(() => closeViewer());
+    }
+
+    /* ---- H: NCLEX, a full-screen overlay opened from nursing mode ------------------------------ */
+    await page.evaluate(() => { root('library'); setMode('nursing'); });
+    await page.waitForTimeout(400);
+    {
+      const opened = await page.evaluate(() => { const b = document.querySelector('#nclex-entry .nclexprep'); if (!b) return false; b.click(); return true; });
+      await page.waitForTimeout(700);
+      const lv = opened ? await page.evaluate(`${LEAVES}('#nclex-root')`) : [];
+      const bad = lv.filter(l => side(l) || (l.y0 < safe.y0 - 0.75 && l.y1 > 0));
+      ok(opened && lv.length > 3 && bad.length === 0, `${name}: H the NCLEX overlay is inside the safe rectangle`,
+         !opened ? 'no NCLEX entry button' : lv.length <= 3 ? `only ${lv.length} leaves` : (bad.length ? fmt(bad) : ''));
+      const sw = await page.evaluate(() => { const r = document.getElementById('nclex-root'); return r ? [r.scrollWidth, r.clientWidth] : [0, 0]; });
+      ok(sw[0] <= sw[1] + 0.5, `${name}: H the NCLEX overlay does not overflow sideways`, sw.join('/'));
+    }
+    allErrs.push(...errs.map(e => `${name}: ${e}`));
+    await ctx.close();
+
+    /* ---- I: the USMLE module ------------------------------------------------------------------- */
+    {
+      const u = await open(W, H, ins, 'usmle/index.html');
+      await u.page.waitForTimeout(700);
+      const lv = await u.page.evaluate(`${LEAVES}(null)`);
+      const bad = lv.filter(l => side(l) || (l.y0 < safe.y0 - 0.75 && l.y1 > 0));
+      const sw = await u.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      ok(lv.length > 3 && bad.length === 0 && sw[0] <= sw[1] + 0.5, `${name}: I the USMLE module is inside the safe rectangle`,
+         lv.length <= 3 ? `only ${lv.length} leaves` : (bad.length ? fmt(bad) : `overflow ${sw.join('/')}`));
+      allErrs.push(...u.errs.map(e => `${name} usmle: ${e}`));
+      await u.ctx.close();
+    }
+    if (!bad0) out.push('  all clear');
+    return out;
+  }
+
+  /* ----------------------------------------------------------------------- J: the equivalence */
+  async function runEquivalence([label, ins, L]) {
+    const out = ['', `J  466px with an 84px strip ${label}  ==  a plain 382px phone`];
+    let bad0 = 0;
+    const ok = (good, what, detail) => { if (!good) bad0++; tally(out, good, what, detail); };
+    const BOT = 21;
+    const A = await open(466, 678, Object.assign({ bottom: BOT }, ins)); await dismiss(A.page);
+    const B = await open(382, 678, { bottom: BOT }); await dismiss(B.page);
+    /* The script must have found the rules and moved them, or the comparison below is passing for
+       some other reason. rcSafeArea() is the page's own account of what it did. */
+    const sa = await A.page.evaluate(() => (typeof rcSafeArea === 'function' ? rcSafeArea() : null));
+    ok(!!sa && sa.usable === 382 && sa.rulesFound >= 8 && sa.rulesShifted === sa.rulesFound,
+       `J ${label}: the page reports 382px usable and every narrow rule shifted`, sa ? JSON.stringify(sa) : 'no rcSafeArea()');
+    const sb = await B.page.evaluate(() => (typeof rcSafeArea === 'function' ? rcSafeArea() : null));
+    ok(!!sb && sb.rulesShifted === 0, `J ${label}: ...and with no side inset it shifts nothing`, sb ? JSON.stringify(sb) : 'no rcSafeArea()');
+    const differ = [];
+    for (const [view, show] of SCREENS) {
+      if (view === 'library') continue;    /* races its own lazy images; verify_large_screen.js records why */
+      await show(A.page); await show(B.page);
+      await A.page.waitForTimeout(550); await B.page.waitForTimeout(550);
+      const ga = await A.page.evaluate(`${GEOM}(${L})`), gb = await B.page.evaluate(`${GEOM}(0)`);
+      if (ga !== gb) {
+        const ra = ga.split('|'), rb = gb.split('|');
+        let first = ''; for (let i = 0; i < Math.max(ra.length, rb.length); i++) if (ra[i] !== rb[i]) { first = `${ra[i]}  vs  ${rb[i]}`; break; }
+        differ.push(`${view}: ${first}`);
+      }
+    }
+    ok(differ.length === 0, `J ${label}: ${SCREENS.length - 1} screens are element-for-element identical to a 382px phone`,
+       differ.length ? differ.slice(0, 3).join(' ;; ') + (differ.length > 3 ? ` (+${differ.length - 3} more)` : '') : '');
+    /* NCLEX is a separate engine with its own stylesheet, injected by script, with a 430px rule
+       and three 620px ones in it. None of that is in the <style> blocks a grep would find. */
+    const nx = [];
+    for (const P of [A.page, B.page]) {
+      await P.evaluate(() => { root('library'); setMode('nursing'); });
+      await P.waitForTimeout(350);
+      await P.evaluate(() => { const b = document.querySelector('#nclex-entry .nclexprep'); if (b) b.click(); });
+      await P.waitForTimeout(800);
+      nx.push(await P.evaluate(() => { const rootEl = document.getElementById('nclex-root'); if (!rootEl) return 'no nclex root';
+        const rows = []; rootEl.querySelectorAll('*').forEach(e => { const cs = getComputedStyle(e); if (cs.display === 'none') return;
+          const r = e.getBoundingClientRect(); if (!r.width && !r.height) return;
+          rows.push([e.tagName, Math.round(r.width), Math.round(r.height), cs.fontSize, cs.paddingLeft].join(',')); });
+        return rows.length + ' boxes:' + rows.join('|'); }));
+    }
+    ok(nx[0] === nx[1] && /^\d+ boxes:/.test(nx[0]) && parseInt(nx[0], 10) > 10,
+       `J ${label}: the NCLEX overlay matches too, box for box`,
+       nx[0] === nx[1] ? nx[0].split(':')[0] : (() => { const a = nx[0].split('|'), b = nx[1].split('|');
+         for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) return `${a[i]}  vs  ${b[i]}`; return 'differs'; })());
+    /* A STYLESHEET ADDED AFTER LOAD. The NCLEX report and two other pieces of this app inject
+       their own <style> when they are first needed, each with max-width rules in it. The first
+       version of this check opened NCLEX and expected the rule count to rise; it did not, because
+       that particular sheet is injected at boot -- an assertion about someone else's timing. So
+       inject one here and assert the mechanism directly: a rule that is FALSE at this viewport
+       (444 < 466) must be found, shifted, and TAKE EFFECT (444 + 84 >= 466). */
+    const inj = await A.page.evaluate(async () => {
+      const before = rcSafeArea().rulesFound;
+      const st = document.createElement('style');
+      st.textContent = '@media(max-width:444px){#rc-inset-probe{outline:7px solid red}}';
+      document.head.appendChild(st);
+      await new Promise(r => setTimeout(r, 150));
+      const after = rcSafeArea();
+      const w = getComputedStyle(document.getElementById('rc-inset-probe')).outlineWidth;
+      st.remove();
+      return { before, found: after.rulesFound, shifted: after.rulesShifted, w };
+    });
+    ok(inj.found === inj.before + 1 && inj.shifted === inj.found && inj.w === '7px',
+       `J ${label}: a stylesheet injected after load is found, shifted, and takes effect`, JSON.stringify(inj));
+    allErrs.push(...A.errs.map(e => `equiv: ${e}`), ...B.errs.map(e => `equiv: ${e}`));
+    await A.ctx.close(); await B.ctx.close();
+    if (!bad0) out.push('  all clear');
+    return out;
+  }
+
+  /* ------------------------------------------------------------ L: a fold, in the middle of a session */
+  async function runFold() {
+    const out = ['', 'L  the insets change while the app is running (a fold, a rotation)'];
+    let bad0 = 0;
+    const ok = (good, what, detail) => { if (!good) bad0++; tally(out, good, what, detail); };
+    const A = await open(466, 678, { right: 84, bottom: 21 }); await dismiss(A.page);
+    await A.page.evaluate(() => { root('library'); go('detail', 'chf'); });
+    await A.page.waitForTimeout(500);
+    const read = () => A.page.evaluate(() => { const a = document.querySelector('.app').getBoundingClientRect(), n = document.querySelector('.nav').getBoundingClientRect();
+      return { app: [Math.round(a.left), Math.round(a.right)], nav: [Math.round(n.left), Math.round(n.right)], sa: rcSafeArea(),
+               view: stack[stack.length - 1].v + ':' + stack[stack.length - 1].id, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+    const closed = await read();
+    ok(closed.app[1] <= 382 && closed.nav[1] <= 382 && closed.sa.rulesShifted > 0, 'L closed: content and tab bar end at the strip',
+       `app ${closed.app} nav ${closed.nav} shifted ${closed.sa.rulesShifted}`);
+    /* open it: the display becomes 669x951 with ordinary top and bottom bars and no side strip */
+    await A.page.setViewportSize({ width: 669, height: 951 });
+    await A.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 54, right: 0, bottom: 21, left: 0 } });
+    await A.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await A.page.waitForTimeout(700);
+    const opened = await read();
+    ok(opened.sa.rulesShifted === 0 && opened.sa.usable === 669, 'L opened: every threshold is back where it shipped', JSON.stringify(opened.sa));
+    ok(opened.view === closed.view, 'L opened: still on the same condition', `${closed.view} -> ${opened.view}`);
+    ok(opened.sw <= opened.iw + 0.5, 'L opened: no sideways overflow', `${opened.sw}/${opened.iw}`);
+    /* and close it again, with the strip on the OTHER side this time */
+    await A.page.setViewportSize({ width: 466, height: 678 });
+    await A.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 21, left: 84 } });
+    await A.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await A.page.waitForTimeout(700);
+    const again = await read();
+    ok(again.app[0] >= 84 && again.nav[0] >= 84 && again.sa.rulesShifted === again.sa.rulesFound && again.sa.usable === 382,
+       'L closed again, strip on the left: content and tab bar start after it', `app ${again.app} nav ${again.nav} ${JSON.stringify(again.sa)}`);
+    ok(again.view === closed.view, 'L closed again: still on the same condition', again.view);
+    allErrs.push(...A.errs.map(e => `fold: ${e}`));
+    await A.ctx.close();
+    if (!bad0) out.push('  all clear');
+    return out;
+  }
+
+  try {
+    await waitFor(PORT);
+    browser = await chromium.launch({ executablePath: pw.CHROME, args: ['--no-sandbox'] });
+
+    const jobs = [];
+    for (const d of DEVICES) if (!ONLY || d[0].toLowerCase().includes(ONLY.toLowerCase())) jobs.push(() => runDevice(d));
+    if (!ONLY || /duo|equiv/i.test(ONLY)) {
+      jobs.push(() => runEquivalence(['on the right', { right: 84 }, 0]));
+      jobs.push(() => runEquivalence(['on the left', { left: 84 }, 84]));
+      jobs.push(() => runFold());
+    }
+    /* Four at a time. Each job owns its own browser contexts, so they do not see each other. */
+    const results = new Array(jobs.length);
+    let next = 0;
+    const worker = async () => { for (;;) { const i = next++; if (i >= jobs.length) return;
+      try { results[i] = await jobs[i](); } catch (e) { fail++; failures.push(`job ${i} threw: ${e.message.split('\n')[0]}`); results[i] = ['', `job ${i} threw: ${e.message}`]; } } };
+    await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker));
+    for (const r of results) for (const line of r) console.log(line);
+  } finally {
+    if (browser) await browser.close();
+    sim.kill();
+  }
+
+  console.log('');
+  tally({ push: l => console.log(l) }, allErrs.length === 0, 'K zero page errors', allErrs.slice(0, 3).join(' | '));
+  console.log(`\n${pass} passed, ${fail} failed`);
+  if (fail) {
+    console.log('\nfailures:');
+    for (const f of failures.slice(0, 60)) console.log('  ' + f);
+    if (failures.length > 60) console.log(`  ... and ${failures.length - 60} more`);
+  } else {
+    console.log('The iPhone Duo rows are a MODEL: Apple publishes no inset values. What this proves is that the');
+    console.log('layout follows whatever insets it is given, on either side. Read the real ones off the');
+    console.log('simulator before archiving -- native/MAC-RUNBOOK.md has the three lines.');
+  }
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

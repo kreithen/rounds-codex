@@ -106,6 +106,9 @@ if [ -z "${RC_PW:-}" ] || [ ! -d "${RC_PW:-}/node_modules/playwright-core" ]; th
   skip "large-screen layout"  "RC_PW unset or playwright-core missing"
   skip "large-screen level 2" "RC_PW unset or playwright-core missing"
   skip "condition-page rail" "RC_PW unset or playwright-core missing"
+  skip "review link"         "RC_PW unset or playwright-core missing"
+  skip "layout tiers"        "RC_PW unset or playwright-core missing"
+  [ "$NATIVE" = yes ] && skip "safe areas" "RC_PW unset or playwright-core missing"
   skip "native variant"       "RC_PW unset or playwright-core missing"
   [ "$MODE" = web ] && skip "media root" "RC_PW unset or playwright-core missing"
 else
@@ -124,6 +127,28 @@ else
   run "large-screen level 2"  node "$HERE/verify_large_screen_l2.js" "$TREE"
   # The condition page's side rail. Own sims on 8941/8942, so no clash with $PORT.
   run "condition-page rail"   node "$HERE/verify_detail_rail.js" "$TREE"
+  # "Leave us a review" opens the right store. Own sim on 8971. Every mode, because the web tree
+  # and both native payloads carry the same handler and it decides the store at run time: the
+  # button is clicked on six simulated platforms and the URL the page actually asked for is
+  # compared with native/store-ids.json. For four months this control's whole behaviour was a
+  # toast, in all three builds, and no guard that asked "did something happen" would have minded.
+  run "review link"           node "$HERE/verify_review_link.js" "$TREE"
+  # The tiers start at 600 and 900 (lower_layout_breakpoints.js, v151), which is what gives an
+  # unfolded iPhone Duo -- about 669pt wide, 951 turned -- a layout instead of a phone column with
+  # dead space beside it. Own sims on 8991/8992. Includes a fold in the middle of a session. Like
+  # Levels 1 and 2 its "nothing else moved" sub-check needs --before <unpatched tree> and reports
+  # itself as SKIP here; run it by hand whenever a breakpoint is touched (about four minutes).
+  run "layout tiers"          node "$HERE/verify_layout_tiers.js" "$TREE"
+  if [ "$NATIVE" = yes ]; then
+    # PAYLOAD ONLY, and that is the point: the safe-area stylesheet is written by the payload chain,
+    # so the payload has one more stylesheet than the web tree and its own cascade. Level 2's guard
+    # passes on the web tree while the sidebar is stretched to twice its height in the payload,
+    # because an unscoped rule in that last stylesheet out-ranks the breakpoint rule before it.
+    # This drives every screen on ten device shapes with real env() insets (CDP), including a
+    # status bar down either SIDE of the display, which is what iPhone Duo's outer display has.
+    # Own sim on 8981; about 75 seconds.
+    run "safe areas"          node "$HERE/verify_safe_area.js" "$TREE"
+  fi
   if [ "$NATIVE" = yes ]; then
     run "native variant"      node "$HERE/verify_ios_variant.js" "$TREE" $((PORT+10))
   else
