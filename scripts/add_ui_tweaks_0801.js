@@ -75,6 +75,11 @@ sub('review button markup',
 
     \'<div class="ab-hero">\'+`);
 
+/* SUPERSEDED 2026-12-01 by scripts/fix_review_link.js. This installs the handler with an EMPTY
+   destination and a toast saying the app is not in the store yet; both listings went live and
+   nobody came back to it, so the button did nothing in three builds for four months. The live
+   tree carries the upgraded handler. This text stays as it was because fix_review_link.js anchors
+   on it byte for byte. */
 sub('rcReview handler',
   `function aboutHead(title,sub){`,
   `/* Fill this in when the App Store listing exists and the button opens the store.

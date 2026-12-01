@@ -1,0 +1,20 @@
+{
+  "_": [
+    "The app's identity in each store. ONE place, read by scripts/fix_review_link.js (which writes",
+    "the review links into the app) and scripts/verify_review_link.js (which checks the links the",
+    "app actually opens against this file). Do not retype either id anywhere else: a review link",
+    "with one wrong digit opens somebody else's listing and nothing in the app can tell.",
+    "",
+    "appStoreId  the numeric Apple ID from the product URL, apps.apple.com/.../id<appStoreId>.",
+    "            Live since 2026-08-26 as 'Rounds Codex: Clinical Atlas'.",
+    "playPackage the Android application id. It is also capacitor.config.json's appId, and",
+    "            verify_review_link.js asserts the two agree.",
+    "",
+    "NOT RE-CHECKED AGAINST APPLE FROM A SESSION: itunes.apple.com is refused by the agent proxy",
+    "and does not resolve for the fetch tool either (2026-12-01). The id is the one in the live",
+    "landing page, the handoffs and apple-org-switch.md, and verify_review_link.js checks this",
+    "file against the landing page. The confirmation that matters is one tap on a real phone."
+  ],
+  "appStoreId": "6802452599",
+  "playPackage": "com.roundscodex.app"
+}
