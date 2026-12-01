@@ -4,7 +4,7 @@
  * Universal Links have FIVE things that must agree, spread across three places, and until this
  * script existed nothing checked any of them against each other:
  *
- *   1. the `applinks:` entitlement in the Xcode project        <- the physician's Mac, NOT IN A REPO
+ *   1. the `applinks:` entitlement in the Xcode project        <- kreithen/rounds-codex-native since 2026-09-18
  *   2. the AASA served by that host                            <- .well-known/apple-app-site-association
  *   3. the app ID the AASA names                               <- team + bundle
  *   4. the routes the AASA covers                              <- RC_ROOT's regex, RC_OPEN_ROUTES' regex
@@ -24,6 +24,19 @@
  * So check 5 below is the one that matters most, and it is the one a session can actually run: if
  * the host in RC_SHARE_ORIGIN is not the host this AASA is served from, Universal Links cannot work
  * no matter what the entitlement says.
+ *
+ * (1) IS CHECKED AS OF 2026-12-01, and the first time it was, it was WRONG. The Xcode project went
+ * into a private repo on 2026-09-18 and this script was never taught to read it. Read at last:
+ * iOS 1.0 (build 4) shipped claiming `applinks:roundscodex.com` and nothing else -- exactly what
+ * MAC-RUNBOOK step 4 said to type -- so no shared link has ever opened the iOS app. Everything
+ * above that paragraph predicted it; nothing had looked. The entitlement is now read from
+ *   --entitlements <file>, or $RC_NATIVE_REPO/ios/App/App/App.entitlements, or a sibling clone at
+ *   ../rounds-codex-native, and failing all of those the reference copy in native/ios-project/
+ * and the check is the decisive one restated for the fifth link: it must claim the host in
+ * RC_SHARE_ORIGIN. Where both the real file and the reference copy are present they must be
+ * byte-identical, because a reference copy that has drifted from the project is how this happened.
+ * What it reads is printed, so a pass against the reference copy cannot be mistaken for a pass
+ * against the project.
  *
  * WHY THE ROUTE CHECK EARNS ITS PLACE. CLAUDE.md already warns that a new one-segment route must be
  * added to the RC_ROOT regex (or every content/*.json 404s) and to RC_OPEN_ROUTES (or the login
@@ -96,6 +109,40 @@ if (aasa) {
     `RC_SHARE_ORIGIN host ${shareHost || '(unparseable)'} vs ${expectHost}`);
 }
 
+/* ---- (1) the entitlement ----------------------------------------------------------------------- */
+let entitlementSeen = null;
+{
+  const eAt = process.argv.indexOf('--entitlements');
+  const REF = path.join(__dirname, '..', 'native', 'ios-project', 'App.entitlements');
+  const candidates = [
+    eAt > -1 ? [process.argv[eAt + 1], 'the file passed with --entitlements'] : null,
+    process.env.RC_NATIVE_REPO ? [path.join(process.env.RC_NATIVE_REPO, 'ios', 'App', 'App', 'App.entitlements'), 'the Xcode project ($RC_NATIVE_REPO)'] : null,
+    [path.join(__dirname, '..', '..', 'rounds-codex-native', 'ios', 'App', 'App', 'App.entitlements'), 'the Xcode project (../rounds-codex-native)'],
+    [REF, 'the REFERENCE COPY in native/ios-project/ -- not the project itself'],
+  ].filter(Boolean);
+  const found = candidates.find(([f]) => f && fs.existsSync(f));
+  if (found) {
+    const [file, what] = found;
+    entitlementSeen = what;
+    /* Comments first: this file's own comment discusses hosts it does not claim. */
+    const xml = fs.readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    const hosts = (xml.match(/<string>\s*applinks:([^<\s]+)\s*<\/string>/g) || [])
+      .map(m => m.replace(/<\/?string>/g, '').trim().replace(/^applinks:/, ''));
+    const origin = (html.match(/RC_SHARE_ORIGIN\s*=\s*'([^']*)'/) || [])[1];
+    let shareHost = null;
+    try { shareHost = new URL(origin).host; } catch (e) {}
+    rec('the entitlement claims the host links are shared on', !!shareHost && hosts.includes(shareHost),
+      `claims [${hosts.join(', ') || 'nothing'}], links use ${shareHost || '?'}  (read from ${what})`);
+    rec('the entitlement has no wildcard or stray scheme', hosts.length > 0 && hosts.every(h => /^[a-z0-9.-]+$/.test(h)),
+      hosts.join(', '));
+    if (file !== REF && fs.existsSync(REF)) {
+      const same = fs.readFileSync(file, 'utf8') === fs.readFileSync(REF, 'utf8');
+      rec('the reference copy matches the Xcode project', same,
+        same ? 'byte-identical' : 'native/ios-project/App.entitlements has drifted from the project');
+    }
+  }
+}
+
 /* `_headers` must send JSON for a path with no extension, or iOS silently falls back to Safari. */
 const headers = fs.existsSync(path.join(ROOT, '_headers'))
   ? fs.readFileSync(path.join(ROOT, '_headers'), 'utf8') : '';
@@ -149,8 +196,15 @@ function head(url, hops = 0) {
     console.log(`  ${tag}  ${r.name.padEnd(44)} ${r.detail}`);
   }
   console.log(`\n${results.length - failed - skipped} passed, ${failed} failed, ${skipped} skipped`);
-  console.log('\n  NOT CHECKED, and not checkable from a session: the app\'s own `applinks:`');
-  console.log('  entitlement. It lives in the Xcode project on the physician\'s Mac and is in');
-  console.log('  neither repo. Everything above can pass while Universal Links stay broken.');
+  if (!entitlementSeen) {
+    console.log('\n  NOT CHECKED: the app\'s own `applinks:` entitlement. No App.entitlements was found --');
+    console.log('  pass --entitlements <file> or set RC_NATIVE_REPO. Everything above can pass while');
+    console.log('  Universal Links stay broken.');
+  } else if (/REFERENCE COPY/.test(entitlementSeen)) {
+    console.log('\n  The entitlement was read from the REFERENCE COPY, not from the Xcode project. Clone');
+    console.log('  kreithen/rounds-codex-native beside this repo (or set RC_NATIVE_REPO) to check what ships.');
+  }
+  console.log('  STILL NOT CHECKABLE FROM A SESSION: that the entitlement is in the BUILT product, and that');
+  console.log('  Apple\'s CDN has fetched the current AASA. iOS reports neither; it just opens Safari.');
   process.exit(failed ? 1 : 0);
 })();

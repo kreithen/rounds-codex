@@ -151,6 +151,22 @@ LANDING = ('native/landing-icons/apple-touch-icon.png', 180, 0.70, None)
 # check below already asserts opacity rather than trusting it. The App Store icon comes from the
 # BINARY, not from App Store Connect, so shipping it means an iOS build (1.0.1).
 APPSTORE = ('native/ios-project/AppIcon-1024.png', 1024, 0.70, None)
+# NO ALPHA CHANNEL AT ALL, which is not the same thing as "every pixel opaque". Until 2026-12-01
+# this file was written RGBA with a fully opaque alpha band, and the corner check below passed it:
+# it asserts the corners are 255, which they were. App Store Connect does not look at the values.
+# It refuses an icon whose PNG HAS an alpha channel ("can't be transparent nor contain an alpha
+# channel"), and MAC-RUNBOOK section 7 records the physician hitting exactly that on the first
+# archive and having to launder the file through JPEG with sips. So the file this script hands
+# over for the App Store would have been rejected at upload. Saved as RGB, and asserted.
+#
+# WHAT THIS FILE IS FOR, corrected the same day: it is an OPTION, not a fix. The notes said the iOS
+# icon "still has" the cropped ring the web icons carried before v143. It does not. The icon in the
+# Xcode project -- readable for the first time once rounds-codex-native was cloned -- measures
+# 779 x 791, aspect 0.98, a closed ring: the physician made it by hand from the circular mark, as
+# the runbook told them to. It is a different RENDERING from this one (brighter, 76% of the canvas
+# rather than 70%, on black with the navy art inset about 77px), and whether the store icon should
+# match the Play and web icons is a brand decision, not a defect to be fixed in passing.
+NO_ALPHA = {APPSTORE[0]}
 
 print('--- build_app_icons.py ---')
 print(f'  source  {os.path.relpath(LOCKUP)}  emblem crop {EMBLEM}')
@@ -180,12 +196,23 @@ for rel, img in built:
         # Leave a file alone when it already holds exactly these pixels. Several of these are
         # copies of record of something uploaded to a store, and re-encoding one changes its bytes
         # (and its md5 in the docs) for no change anyone can see.
+        if rel in NO_ALPHA:
+            img = img.convert('RGB')
         if os.path.exists(dest):
             cur = Image.open(dest)
-            if cur.size == img.size and \
+            # The mode is compared ONLY for the no-alpha files, where the mode is the point.
+            # Comparing it for everything re-encoded the Play icon -- a copy of record of the file
+            # uploaded to the store, which is RGB on disk and RGBA in memory here -- for no change
+            # in a single pixel. Caught by `git status`, not by this script.
+            same_mode = cur.mode == img.mode if rel in NO_ALPHA else True
+            if cur.size == img.size and same_mode and \
                ImageChops.difference(cur.convert('RGBA'), img.convert('RGBA')).getbbox() is None:
                 continue
         img.save(dest)
+        if rel in NO_ALPHA:
+            back = Image.open(dest)
+            if 'A' in back.getbands() or back.mode != 'RGB':
+                print(f'FAIL: {rel} was written as {back.mode}; the App Store refuses an alpha channel'); sys.exit(1)
 
 if not APPLY:
     print('\n  dry run. Pass --apply to write.')
