@@ -58,9 +58,16 @@
  *       is hidden, whichever those are, the content must sit centred in the window; and a gallery
  *       must be four pages across, not three. Asserting the outcome rather than the list of views
  *       is what makes a fourth immersive view fail here instead of shipping with a gutter.
+ *   15  ...AND WHERE THE BAR IS LEVEL 2's SIDEBAR (added with v153). Level 2 had the same empty
+ *       band on those screens from v146: on an iPad in landscape the quiz sat 523px from the left
+ *       and 323 from the right. fix_l2_immersive_gutter.js removed it, and this is check 14's
+ *       outcome at four large windows -- with one more assertion beside it, that a screen which
+ *       DOES show the sidebar still starts clear of it, so the rule cannot have leaked.
  *   The fold check (6) now passes THROUGH the tier: bar, bar, rail, bar, bar, with the stack intact.
  *   And the before/after comparison (7-8) works out for itself what should have moved, from which
- *   of the two changes each tree carries, so it is right against v150 and against v151.
+ *   of the three changes each tree carries, so it is right against v150, v151 and v152. The third
+ *   is expected PER SCREEN, not per window: from 1180px it moves the screens with no tab bar and
+ *   nothing else, so a condition page that moved there is still reported as a stray.
  *
  * CALIBRATED 2026-12-01, each row measured with this file as it stands (55 checks):
  *
@@ -89,15 +96,21 @@ const ROOT = process.argv[2];
 if (!ROOT) { console.error('usage: verify_layout_tiers.js <site-root> [--before <unpatched-root>]'); process.exit(2); }
 const bAt = process.argv.indexOf('--before');
 const BEFORE = bAt > -1 ? process.argv[bAt + 1] : null;
-/* Which of the two layout changes a tree carries, read off its stylesheet. The before/after
+/* Which of the three layout changes a tree carries, read off its stylesheet. The before/after
    comparison uses this to work out what SHOULD differ, so the same command is right whether the
-   older tree is v150 (neither), v151 (the tiers) or v152 (both). */
+   older tree is v150 (none), v151 (the tiers), v152 (the tiers and the box) or v153 (all three). */
 const features = root => {
   const h = require('fs').readFileSync(path.join(root, 'index.html'), 'utf8');
   const q = (h.match(/<style id="rc-short-wide">[\s\S]*?\n(@media [^{\n]+)\{/) || [])[1] || null;
   const n = k => q ? Number((q.match(new RegExp('\\(' + k + ':([\\d.]+)px\\)')) || [])[1]) : NaN;
+  /* Level 2's own width, and the views on which the app hides its tab bar -- both from the tree. */
+  const l2 = (h.match(/<style id="rc-large-screen-l2">[\s\S]*?\n@media \(min-width:(\d+)px\)\{/) || [])[1];
+  const im = (h.match(/IMMERSIVE=\[([^\]]*)\]/) || [])[1] || '';
   return { tiers: /@media \(min-width:600px\)/.test(h),
-           box: q ? { w0: n('min-width'), w1: n('max-width'), h0: n('min-height'), h1: n('max-height'), query: q.trim() } : null };
+           box: q ? { w0: n('min-width'), w1: n('max-width'), h0: n('min-height'), h1: n('max-height'), query: q.trim() } : null,
+           l2min: l2 ? Number(l2) : null,
+           l2imm: h.includes('<style id="rc-l2-immersive">'),
+           immersive: im.split(',').map(x => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean) };
 };
 const FEAT = features(ROOT), FEAT_B = BEFORE ? features(BEFORE) : null;
 const inBox = (f, W, H) => !!(f && f.box && W >= f.box.w0 && W <= f.box.w1 && H >= f.box.h0 && H <= f.box.h1);
@@ -140,6 +153,14 @@ const BOX_SHAPES = [
   [951, 499,  'one pixel too short'],
 ];
 const VIEWS = ['detail', 'quiz', 'gallery', 'galleries', 'rx', 'rxdrug', 'calc', 'calcone', 'res', 'resspec', 'clinupd', 'or', 'about', 'account', 'terms', 'privacy', 'review'];
+/* Level 2's width: the sidebar. The first is swept over every view; the rest over the views that
+   hide the bar there, which is what the sweep is for finding. */
+const L2_SHAPES = [
+  [1366, 1024, 'iPad 13-inch, landscape'],
+  [1210, 834,  'iPad Pro 11-inch, landscape'],
+  [1180, 820,  'iPad Air 11-inch, landscape -- the first width with a sidebar'],
+  [1440, 900,  'a laptop'],
+];
 
 function portFree(port) {
   return new Promise(res => {
@@ -415,6 +436,35 @@ const ok = (good, what, detail) => {
       }
     }
 
+    /* ---- 15: the same thing where the bar is Level 2's sidebar --------------------------------- */
+    {
+      const where = page => page.evaluate(() => { const n = document.querySelector('.nav'), a = document.querySelector('.app').getBoundingClientRect(), nr = n.getBoundingClientRect();
+        return { hidden: getComputedStyle(n).display === 'none', l: Math.round(a.left), r: Math.round(innerWidth - a.right), w: Math.round(a.width),
+                 navR: Math.round(nr.right), dir: getComputedStyle(n).flexDirection, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+      let sweep = true;
+      for (const [W, H, note] of L2_SHAPES) {
+        const { ctx, page, errs } = await openApp(PORT, W, H);
+        const offCentre = [], seen = [];
+        for (const v of (sweep ? [...new Set(['quiz', 'gallery', 'review'].concat(VIEWS))] : ['quiz', 'gallery', 'review'])) {
+          await show(page, v);
+          const g = await where(page);
+          if (!g.hidden) continue;
+          if (!seen.includes(v)) seen.push(v);
+          if (Math.abs(g.l - g.r) > 1 || g.l < 0 || g.sw > g.iw + 0.5) offCentre.push(`${v}: ${g.l}px left, ${g.r}px right`);
+        }
+        ok(seen.length >= 3 && offCentre.length === 0, `${W} x ${H}: every screen with no tab bar is centred in the window, with no empty band where the sidebar would be`,
+           (offCentre.length ? offCentre.join('; ') : seen.join(', ')) + `   (${note})`);
+        /* ...and a screen that DOES show the sidebar has not followed them into the gutter. */
+        await show(page, 'detail');
+        const d = await where(page);
+        ok(!d.hidden && d.dir === 'column' && d.l >= d.navR + 8 && d.sw <= d.iw + 0.5, `${W} x ${H}: a condition still starts clear of the sidebar`,
+           `sidebar ends at ${d.navR}, content from ${d.l}`);
+        allErrs.push(...errs.map(e => `L2 ${W}x${H}: ${e}`));
+        await ctx.close();
+        sweep = false;
+      }
+    }
+
     /* ---- 7-8: against the unpatched tree ------------------------------------------------------- */
     if (!BEFORE) {
       ok(null, 'nothing moved except where the layout was changed', 'pass --before <older-root>');
@@ -425,11 +475,17 @@ const ok = (good, what, detail) => {
          height; the wide-and-short tier moves every window inside its box. Anything else that
          differs is a regression. */
       const shouldMove = (W, H) => (FEAT.tiers !== FEAT_B.tiers && inBand(W)) || (inBox(FEAT, W, H) !== inBox(FEAT_B, W, H));
+      /* The third change is narrower than a window shape: from Level 2's width it moves the
+         screens that hide the tab bar and NOTHING else, so it is expected per screen. A condition
+         page that moved at 1366px would be a stray like any other. */
+      const shouldMoveView = (W, v) => FEAT.l2imm !== FEAT_B.l2imm && !!FEAT.l2min && W >= FEAT.l2min && FEAT.immersive.includes(v);
+      const partial = (W, H) => !shouldMove(W, H) && VIEWS.some(v => shouldMoveView(W, v));
       const stray = [], moved = [], silent = [];
       const one = async ([W, H]) => {
         const A = await openApp(PORT_B, W, H), B = await openApp(PORT, W, H);
         const expect = shouldMove(W, H);
         let nDiff = 0;
+        const quiet = [];
         for (const v of VIEWS) {
           await show(A.page, v); await show(B.page, v);
           let ga = await settled(A.page), gb = await settled(B.page);
@@ -445,15 +501,16 @@ const ok = (good, what, detail) => {
           }
           if (ga !== gb) {
             nDiff++;
-            if (!expect) {
+            if (!expect && !shouldMoveView(W, v)) {
               const x = ga.split('|'), y = gb.split('|');
               let first = `${x.length} boxes vs ${y.length}`;
               for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) { first = `box ${i}: ${x[i]} vs ${y[i]}`; break; }
               stray.push(`${v}@${W}x${H} (${first})`);
             }
-          }
+          } else if (!expect && shouldMoveView(W, v)) quiet.push(v);
         }
         if (expect) (nDiff ? moved : silent).push(`${W}x${H}: ${nDiff} of ${VIEWS.length}`);
+        else if (partial(W, H)) (quiet.length ? silent : moved).push(quiet.length ? `${W}x${H}: ${quiet.join(', ')}` : `${W}x${H}: ${nDiff} of ${VIEWS.length}`);
         allErrs.push(...A.errs.map(e => `before@${W}x${H}: ${e}`), ...B.errs.map(e => `after@${W}x${H}: ${e}`));
         await A.ctx.close(); await B.ctx.close();
       };
@@ -461,9 +518,12 @@ const ok = (good, what, detail) => {
       let next = 0;
       await Promise.all(Array.from({ length: 4 }, async () => { for (;;) { const i = next++; if (i >= SHAPES.length) return; await one(SHAPES[i]); } }));
       stray.sort(); moved.sort(); silent.sort();
-      const nSame = SHAPES.filter(([W, H]) => !shouldMove(W, H)).length;
-      ok(stray.length === 0, `nothing moved except where the layout was changed (${nSame} window shapes)`,
-         stray.length ? `geometry differs: ${stray.slice(0, 8).join(', ')}` : `${nSame} shapes x ${VIEWS.length} screens, pixel-identical`);
+      const nPart = SHAPES.filter(([W, H]) => partial(W, H)).length;
+      const nSame = SHAPES.filter(([W, H]) => !shouldMove(W, H)).length - nPart;
+      const nKept = VIEWS.filter(v => !FEAT.immersive.includes(v)).length;
+      ok(stray.length === 0, `nothing moved except where the layout was changed (${nSame + nPart} window shapes)`,
+         stray.length ? `geometry differs: ${stray.slice(0, 8).join(', ')}`
+                      : `${nSame} shapes x ${VIEWS.length} screens${nPart ? `, and ${nKept} of ${VIEWS.length} screens at ${nPart} more (the rest are the ones meant to move)` : ''}, pixel-identical`);
       if (moved.length + silent.length === 0) {
         ok(null, 'the comparison can see a difference where it was', 'the two trees carry the same layout changes -- nothing is expected to differ');
       } else {

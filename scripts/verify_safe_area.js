@@ -130,6 +130,7 @@ const DEVICES = [
   ['iPhone 17 Pro Max, landscape',       'typical',  956, 440,  { top: 0,  right: 62, bottom: 21, left: 62 }],
   ['iPad 11", portrait',                 'typical',  834, 1210, { top: 24, right: 0,  bottom: 20, left: 0 }],
   ['iPad 13", landscape',                'typical',  1366, 1024, { top: 24, right: 0, bottom: 20, left: 0 }],
+  ['iPad 11", landscape',                'typical',  1210, 834,  { top: 24, right: 0, bottom: 20, left: 0 }],
   ['iPhone Duo closed, strip right',     'MODEL',    466, 678,  { top: 0,  right: 84, bottom: 21, left: 0 }],
   ['iPhone Duo closed, strip left',      'MODEL',    466, 678,  { top: 0,  right: 0,  bottom: 21, left: 84 }],
   ['iPhone Duo open, portrait',          'MODEL',    669, 951,  { top: 54, right: 0,  bottom: 21, left: 0 }],
@@ -337,6 +338,8 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
           appR: (document.querySelector('.app') || document.body).getBoundingClientRect().right,
           /* the wide-and-short tier: a rail's gutter reserved on <body>, below Level 2's width */
           shortWide: parseFloat(getComputedStyle(document.body).paddingLeft) >= 200 && innerWidth < 1180,
+          /* either tier that puts the bar at the side -- that one, or Level 2 from 1180px */
+          railTier: parseFloat(getComputedStyle(document.body).paddingLeft) >= 200,
           navHidden: !!n && getComputedStyle(n).display === 'none',
           nav: nr && getComputedStyle(n).display !== 'none' ? { x0: nr.left, x1: nr.right, y0: nr.top, y1: nr.bottom,
             dir: getComputedStyle(n).flexDirection, lastBtn: btn.length ? Math.max(...btn.map(b => b.bottom)) : null,
@@ -368,10 +371,14 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
         }
       }
 
-      /* In the wide-and-short tier a screen that hides its tab bar gets the rail's 200px back,
-         and with an inset down one side "back" has to mean centred in the SAFE width, not in the
-         window. The web guard checks this with no insets; this is the same thing with them. */
-      if (m.shortWide && m.navHidden) {
+      /* Wherever the bar is at the side, a screen that hides it gets the rail's 200px back, and
+         with an inset down one side "back" has to mean centred in the SAFE width, not in the
+         window. The web guard checks this with no insets; this is the same thing with them.
+         It was first written for the wide-and-short tier alone. Level 2 had the same empty band
+         from v146 -- on an iPad the quiz sat 523px from the left and 323 from the right -- and
+         fix_l2_immersive_gutter.js (v153) removed it, so the check now covers both tiers. Run on
+         the v152 payload it fails on every iPad-landscape row for the quiz, gallery and review. */
+      if (m.railTier && m.navHidden) {
         const gl = m.appL - safe.x0, gr = safe.x1 - m.appR;
         ok(Math.abs(gl - gr) <= 1.5 && gl >= -0.75, `${name} / ${view}: G no tab bar, so no gutter -- the content is centred in the safe width`,
            `${Math.round(gl)}px left, ${Math.round(gr)}px right`);
