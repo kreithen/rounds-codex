@@ -62,8 +62,17 @@ this is from memory. Quotations are Apple's.
 
 ## Before you start
 
-- **Xcode 27.1 or later.** ⚠ I do not know which macOS it needs. Open the App Store, look at Xcode:
-  if the Mac is too old it says so there, before you download 15 GB.
+- **macOS Tahoe 26.6 or later, then Xcode 27.1 or later.** Check the Mac before anything else:
+  Apple menu → **About This Mac**. If it says less than 26.6, run **Software Update** first.
+  Apple's words: *"Xcode 27.1 requires a Mac running macOS Tahoe 26.6 or later"*, and its table
+  gives the same minimum for 27.2 and for the 27.3 beta. (Read 2026-12-01 from the Xcode support
+  page and the 27.1 and 27.2 release notes. This line said "I do not know" until then.)
+- **Use the release the App Store offers** — by Apple's table the newest is 27.2. That is "27.1 or
+  later": it carries the iOS 27.2 SDK, and Apple's rule is *"the iOS 27.1 SDK or later"*. Not a
+  beta from the developer site: uploads built with beta tools have historically been refused, and
+  27.3 is one.
+- **The first simulator launch is slow, and that is a listed fault, not a hang.** Apple, Xcode 27.1
+  known issues: *"Initial Simulator launch can take several minutes."*
 - **Node 22 or newer** — `node -v`. Capacitor 8's CLI refuses older. (Step 0 below says 18; that was
   true of Capacitor 7.)
 - **The website must be at v153 first.** The payload is built from `rounds-codex-app`, so the
@@ -252,10 +261,35 @@ Apple publishes screenshot sizes (which give 466 × 678 pt for the outer display
 the inner one) and **no inset values at all**. The CSS does not depend on the numbers; whether
 WebKit hands the page the strip in the first place is the thing only this step can show.
 
-Pick the **iPhone Duo** simulator and run. Apple's talk calls the place you choose it "Device Hub";
-I have not seen Xcode 27.1's interface, so I cannot tell you where the menu is.
+**Choose the simulator.** In Xcode's toolbar, the run destination — the same control where you
+picked iPhone 17 Pro Max for 1.0 — should now list **iPhone Duo**. Pick it and Run. ⚠ I have not
+seen Xcode 27's toolbar; what follows the tap is Apple's, read 2026-12-01 from *Interacting with
+your app in Device Hub*: simulators no longer open in the old Simulator app — *"When you launch
+your app on a simulated device, Device Hub opens to show the device screen in a compact window."*
 
-Then, in **Safari → Develop → Simulator → App**, type this in the console:
+**The fold and turn controls are in a row under the picture of the phone.** Apple's words:
+
+| to | do this |
+|---|---|
+| close it | *"click the Closed button"* |
+| open it flat | *"click the Open button on the far right"* |
+| half-fold it | *"click the Partially Open button in the middle of the three device pose buttons"* |
+| turn it | *"Click the rotate button under the device bezel or choose Controls > Rotate Left"* (Option-click, or **Controls → Rotate Right**, turns it the other way) |
+
+**Two things other developers hit, and their fixes.** ⚠ These are forum users' reports, not Apple's
+words, and both were written during the 27.1 beta — try them only if you meet the symptom.
+
+| what you see | what they did |
+|---|---|
+| **iPhone Duo is not in the list** | In Device Hub, **+ → iPhone → iPhone Duo**. If it is not offered there either: **Xcode → Settings → Components**, and Get (or Update) the iOS 27 simulator. |
+| **The row has no Closed / Open buttons** | The Mac opened an older copy of Device Hub. Quit it, then open the right one from **Xcode → Open Developer Tool → Device Hub**. |
+| **Two simulator windows, and no way to switch between open and closed** | The app was run from an older Xcode (one user saw exactly this from 26.6). **Xcode → About Xcode** must say 27.1 or later. |
+
+**Then attach Safari's console.** On the Mac, in Safari: **Develop** menu → the entry for the
+simulator → the app's page. For 1.0 that was Develop → Simulator → *device* → App. ⚠ Apple's Device
+Hub page does not mention Safari, so the entry may now be named after the device — it is the one
+with the app's page listed under it. No Develop menu at all: Safari → Settings → Advanced → "Show
+features for web developers". In the console, type:
 
 ```js
 rcSafeArea()
@@ -265,10 +299,12 @@ It prints the four insets the page was actually given, the viewport width, the u
 how many layout rules it moved. **Do it four times and send me all four** — they are the first real
 measurements of this device anyone on this project will have:
 
-1. **closed**, upright
-2. **open**, as it unfolds
-3. **open**, turned the other way
-4. **closed**, turned on its side
+1. **closed**, upright — the **Closed** button
+2. **open**, as it unfolds — the **Open** button, without turning anything
+3. **open**, turned the other way — then the rotate button, once
+4. **closed**, turned on its side — **Closed**, with it still turned
+
+(Run `rcSafeArea()` again after each change — it reads the page as it is at that moment.)
 
 **What you should see.** Closed: `right` (or `left`) is a number around 80, `usable` is the viewport
 minus it, `rulesShifted` equals `rulesFound`. Open, held so it is taller than wide: `left` and
@@ -311,8 +347,12 @@ minus it, `rulesShifted` equals `rulesFound`. Open, held so it is taller than wi
 **One known gap, stated rather than discovered later.** Apple's guidance has a third posture:
 partly folded, like a tent or a laptop, where the middle of the inner display is the crease.
 Native apps get an API (`ReservedRegion`) to keep things off it. A web view has no equivalent that I
-can verify WebKit supports, so nothing here handles it. Prop the simulator half-open if it lets you
-and tell me what sits across the fold.
+can verify WebKit supports, so nothing here handles it. **The simulator can show it: click
+Partially Open** — the middle of the three pose buttons — and tell me what sits across the fold.
+*(Looked for again on 2026-12-01. Apple's engineers, summarising their iPhone Duo lab on the
+developer forums, describe the web's own fold features — Viewport Segments and Device Posture — as
+opt-in experimental features in iOS 27.1, switched on per phone in Safari's feature flags. So there
+is nothing a shipped app's page can ask for yet; the gap is the platform's, not an omission.)*
 
 ## 5. The two fixes, on a real phone
 
@@ -407,7 +447,13 @@ disturb it.
 
 - **What's New** — drafted in `app-store-submission-draft.md`, under "What's New in 1.1".
 - **iPhone Duo screenshots** — this is what puts the badge on the page. Shot list and exact pixel
-  sizes in `native/SCREENSHOT-SHOTLIST.md`.
+  sizes in `native/SCREENSHOT-SHOTLIST.md`, which also says how Device Hub takes them (a button
+  under the device; the file lands on the Desktop) and what to do about the one fault Apple lists:
+  **a Duo screenshot can come out black for the first few minutes after the simulator starts.**
+  Shoot while the simulator is still up from step 4, when those minutes have long passed.
+  Apple's news post also mentions a **preview tool in App Store Connect** that shows how the
+  product page will look on an iPhone Duo; ⚠ it does not say where it is, so look for it beside the
+  screenshots once they are uploaded.
 - **iPad screenshots and the iPad line** — drafted in September and never submitted because they
   were not true of 1.0. They are true of this build.
 - **While you are there, three edits that have been waiting** and need no build: the Copyright

@@ -81,10 +81,40 @@ Sizes, from Apple's *Screenshot specifications* page (read 2026-12-01):
 | **outer** (closed) | **1398 × 2034** | 2034 × 1398 |
 | **inner** (open) | 2007 × 2853 | **2853 × 2007** |
 
-The simulator's own screenshot (**⌘S**) saves at exactly the device's size, so there is nothing to
-resize. ⚠ Apple's page does not say whether both displays are required or one is enough. Upload both;
-App Store Connect will say if it wants fewer. From **April 2027** they stop being optional for any
-app built with the 27.1 SDK.
+**How to take them** — Apple's page *Capturing screenshots and videos from devices*, read
+2026-12-01. Simulators run in **Device Hub** now, not the old Simulator app:
+
+- *"click the Screenshot button below the device in the canvas"*
+- *"Device Hub saves the screenshot to the Desktop folder on your Mac."*
+- *"Device Hub captures the screenshot at the full resolution of the simulated or physical device,
+  regardless of the display resolution of your Mac."* So there is nothing to resize.
+
+(This file said **⌘S** until 2026-12-01. That was the old Simulator app, written from memory;
+Apple's page for Device Hub names the button and no shortcut.)
+
+**Check the first one of each size before shooting the set.** Type this, then a space, then drag
+the file from the Desktop onto the Terminal window so its path fills in, and press Return:
+
+```sh
+sips -g pixelWidth -g pixelHeight
+```
+
+It must print one of the four sizes in the table. App Store Connect refuses anything else, and it
+is quicker to find out after one picture than after sixteen.
+
+**If a screenshot is black.** Apple lists it as a known issue in Xcode 27.2: screenshots and
+recordings of iPhone Duo *"might be black for up to a few minutes after booting the device."* No
+workaround is given, so: leave the simulator running a few minutes and take it again. Shooting
+straight after step 4 of the runbook, with the simulator already up, avoids it.
+⚠ Forum users also reported black pictures whenever the Duo was **not fully closed** — on the 27.1
+release candidate, and those are users' reports, not Apple's. If the open display is still black
+after ten minutes, do not fight it: send me what you see. Apple's engineers name a second accepted
+way to make these (content scaled to the required sizes), so there is another route to the
+inner-display set; we would pick it then, with the real numbers from `rcSafeArea()` in hand.
+
+⚠ Apple's page does not say whether both displays are required or one is enough. Upload both;
+App Store Connect will say if it wants fewer — its general rule is at least one and at most ten per
+device size. From **April 2027** they stop being optional for any app built with the 27.1 SDK.
 
 **Outer display, closed — portrait.** The iPhone set above, shots 1–8, unchanged. It is the same
 layout as a phone, which is the point: the app looks right with the phone shut.

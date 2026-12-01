@@ -1472,7 +1472,18 @@ a case that may not exist.
 - **Nothing here has run on WebKit, iOS or a Duo.** Chromium against a model. The runbook's step 4
   is the proof, and it says which of two failures means what.
 - **The partly-folded posture is not handled.** Native apps get `ReservedRegion`; nothing
-  equivalent is verified for a web view.
+  equivalent is verified for a web view. **Looked for again 2026-12-01:** Apple's engineers'
+  summary of their Duo group lab (forums thread 847644) describes Viewport Segments and Device
+  Posture as opt-in experimental flags in Safari on iOS 27.1, so a shipped page cannot use them.
+  The simulator has a **Partially Open** button, so what sits across the fold can at least be seen.
+- **The Mac side was read from Apple the same day, because the runbook said "I do not know".**
+  Xcode 27, 27.1, 27.2 and the 27.3 beta all need **macOS Tahoe 26.6 or later** (support table and
+  both release notes). Simulators run in **Device Hub**, not Simulator.app: Closed / Partially Open /
+  Open and a rotate button under the bezel, and a Screenshot button there that saves to the Desktop
+  at full device resolution — **not ⌘S**, which the shot list had asserted from memory of the old
+  app. Xcode 27.2 lists Duo screenshots as possibly **black for a few minutes after boot**; forum
+  users report black captures in every pose but closed. **None of the Apple pages read that day
+  gives a point size or an inset**, so the device rows stay a model until `rcSafeArea()` is typed.
 - **The unfolded display's natural orientation is LANDSCAPE** — my reading of Apple's sizes, not
   Apple's words (951 is about twice the closed width, 669 matches the closed height). That shape is
   what the v152 rail is for. **If the real window is outside 900–1023 × 500–720 the rail simply
