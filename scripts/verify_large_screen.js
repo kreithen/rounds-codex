@@ -67,7 +67,7 @@ if (!RC_PW || !fs.existsSync(path.join(RC_PW, 'node_modules', 'playwright-core')
 }
 const { chromium } = require(path.join(RC_PW, 'node_modules', 'playwright-core'));
 const { seedAuth } = require(path.join(HERE, 'rc_test_auth.js'));
-const CHROME = process.env.RC_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const CHROME = process.env.RC_CHROME || '/opt/pw-browsers/chromium';
 
 const READ_VIEWS = ['detail', 'quiz', 'rxdrug', 'calc', 'calcone', 'or', 'about', 'account', 'terms', 'privacy'];
 const WIDE_VIEWS = ['library', 'gallery', 'galleries', 'rx', 'res', 'resspec', 'clinupd', 'review'];

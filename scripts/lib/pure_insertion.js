@@ -113,16 +113,35 @@ function pureInsertion(opts) {
     throw new TypeError('pureInsertion needs `before` and `after` strings');
   }
 
-  /* Replay the declared edits forward onto the input. */
+  /* Replay the declared edits forward onto the input.
+     A fourth element says HOW MANY occurrences the patcher itself replaced, because three shapes
+     exist in this repo and replaying the wrong one manufactures a failure on a correct run:
+       (absent)  exactly one occurrence -- the common case, and the only one that is checked for
+                 uniqueness, because a unique anchor is what those patchers themselves assert;
+       'first'   the first of several, on purpose (`s.replace(str, ...)` on a needle the patcher
+                 knows is repeated -- fix_a11y_rest.js edits the live <style> and leaves a dead
+                 template-literal copy alone);
+       'all'     every occurrence (`s.split(a).join(b)`).
+     The mode is the PATCHER's own behaviour restated, not a loosening: 'first' and 'all' still
+     require at least one occurrence, so a declared edit that matched nothing still fails. */
   let t = before;
-  for (const [what, written, replaced] of edits) {
+  for (const [what, written, replaced, mode] of edits) {
     if (replaced === '') continue;          // an insertion with no anchor; the line check covers it
     const n = t.split(replaced).length - 1;
+    if (mode === 'all' || mode === 'first') {
+      if (n < 1) {
+        console.error(`FAIL: replaying ${what} found no copy of what it says it replaced.`);
+        process.exit(1);
+      }
+      t = mode === 'all' ? t.split(replaced).join(written) : t.replace(replaced, written);
+      continue;
+    }
     if (n !== 1) {
       console.error(`FAIL: replaying ${what} found ${n} copies of what it says it replaced, expected 1.`);
       console.error('      A declared edit has to name a needle that is unique in the file AT THE POINT');
       console.error('      it was applied. Lengthen it, or declare the edits in the order they ran --');
-      console.error('      do not loosen this check.');
+      console.error("      or, if the patcher really does replace the first or every copy, say so with");
+      console.error("      the mode ('first' / 'all'). Do not loosen this check.");
       process.exit(1);
     }
     t = t.replace(replaced, written);
@@ -187,13 +206,16 @@ function tracker(scriptPath) {
      * final comparison as an unexplained change. Declare everything, and what the check states is
      * the strongest available: the output is the input with exactly these edits applied.
      */
-    step(label, from, to) {
+    step(label, from, to, mode) {
       steps++;
       if (typeof from !== 'string' || typeof to !== 'string') {
         throw new TypeError(`${name}: step(${label}) needs the before and after strings`);
       }
+      if (mode !== undefined && mode !== 'first' && mode !== 'all') {
+        throw new TypeError(`${name}: step(${label}) mode must be 'first', 'all' or absent`);
+      }
       if (to.includes(from)) inserts++;
-      rewrites.push([label, to, from]);
+      rewrites.push(mode ? [label, to, from, mode] : [label, to, from]);
       return to;
     },
     /* For an edit with no single before/after pair to hand to step() -- a deletion, or a splice

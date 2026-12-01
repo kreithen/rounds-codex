@@ -53,7 +53,7 @@ const check = (name, ok, detail) => { results.push([name, ok, detail]); };
   const srv = spawn('node', [path.join(__dirname, 'netlifysim.js'), ROOT, String(PORT)], { stdio: 'ignore' });
   await new Promise(r => setTimeout(r, 900));
   const browser = await chromium.launch({
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+    executablePath: (process.env.RC_CHROME || '/opt/pw-browsers/chromium'), args: ['--no-sandbox'] });
 
   const errs = [], offOrigin = [];
   const ORIGIN = `http://127.0.0.1:${PORT}`;

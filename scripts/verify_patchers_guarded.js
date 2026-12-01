@@ -30,7 +30,13 @@ const DIR = __dirname;
 /* Scripts that read and write text but are not in-place patchers of a shipped file. Each needs a
    reason, not just an entry -- an exemption list with no reasons becomes the place defects go. */
 const EXEMPT = {
-  // (none at present -- every derived patcher is wired. Kept so the next one has a home.)
+  /* Not a patcher of shipped bytes, and not an inserter by design. It REGENERATES a marked block
+     in three small Android project files (settings.gradle, app/build.gradle, .gitignore) so they
+     converge on the current pack plan -- its own comment records why skipping-when-present was the
+     bug: a renamed pack set left stale includes behind. Rewriting what it finds is the job, the
+     old block's text is not known in advance, and it reads all three files back and asserts them.
+     The post-condition here would be a list of runtime-computed rewrites restating the code. */
+  'wire_asset_packs.js': 'regenerates marked blocks in three Gradle/ignore files; converges and reads them back',
 };
 
 /* Known partial coverage: the main file is asserted, a secondary one is not. Named here on

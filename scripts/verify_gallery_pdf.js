@@ -17,7 +17,7 @@ const IDS = process.argv.slice(2).length ? process.argv.slice(2) : ['cardiac-arr
 
 (async () => {
   const b = await chromium.launch({
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+    executablePath: (process.env.RC_CHROME || '/opt/pw-browsers/chromium'),
     args: ['--no-sandbox'],
   });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

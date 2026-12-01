@@ -68,6 +68,26 @@ per line (the runbook records why: `cap init`'s interactive prompt swallowed a p
 
 ---
 
+## 1b. What happened on 2026-09-14 and 2026-09-17 — read this before §2, which is older
+
+| | |
+|---|---|
+| Play account | **Created.** Organization, `Rounds Codex`, ID `4703111188826193257`, owner `admin@roundscodex.com`, contact + public email `teacher@roundscodex.com` (both verified). §6b. |
+| D-U-N-S | **`148718973`**, via Apple's lookup — D&B's own is Europe-only. §1c. |
+| Legal entity | **ROUNDS CODEX, LLC**, Florida `L26000432836`. **Not "Inc."**, which every document said for three weeks. §1b-3. |
+| Verification | **ALL THREE ✅ as of 2026-09-17** — website, identity, and both phone numbers. The *"Finish setting up your developer account"* banner is gone, replaced by *"All of your apps have been successfully registered to meet Android developer verification requirements."* **`Create app` is unlocked.** §6b. |
+| Draft app | **Exists.** `Rounds Codex: Clinical Atlas`, package **`com.roundscodex.app`** — the same name `native/android/intent-filters.xml` and `make_assetlinks.js` already assume. Status Draft, 0 installed audience. **Check it is set to Free**: free→paid is irreversible once published, and under option D the subscription is an in-app product, not a paid app. |
+| Grandfathering | **DECIDED — option D, both platforms.** `native/GRANDFATHERING-android.md`. Nothing needed in v1; off the critical path. |
+| Live app | **v134 shipped** (`e278e9d`) — the in-app footer now names the LLC. |
+| New guards | `verify_routes.js` (five-places route rule), `make_assetlinks.js`, `native/android/intent-filters.xml`, label-pairing in `verify_listing_counts.js`. |
+| New docs 2026-09-17 | **`native/PLAY-CONSOLE-ANSWER-PACK.md`** — every Console form answered in Console order, covering the eight `PLAY-LISTING-DRAFT.md` does not mention (App access, Ads, Target audience, News, COVID, Government, Financial, and the release-side forms). **`native/MAC-PUSH-NATIVE-REPO.md`** — §4.0 as a copy-pasteable command list. |
+| ~~Still blocking me~~ | **§4.0 IS DONE, 2026-09-18.** `kreithen/rounds-codex-native` exists, private, and the Android platform is generated, patched and pushed. Nothing blocks a session any more; what is left needs the Android SDK. **Read `native/MAC-BUILD-ANDROID.md`** — it is the ordered command list. |
+| Still yours | the duplicate SPF record at GoDaddy (§6c), and how the landing site deploys — it is in no repo this session can see. |
+
+⚠ **§4.1 (the Play account) is DONE end to end — created, verified, and with a Draft app registered.**
+§4.0 is the whole critical path now. Also worth a glance, neither blocking: the Console's **unread
+notifications**, and the Draft's price tier.
+
 ## 2. State, verified 2026-09-09
 
 - **iOS: Rounds Codex: Clinical Atlas 1.0 (build 4) is live on the App Store** (id 6802452599),
@@ -128,6 +148,17 @@ The cost is the size problem below, which the TWA would have dodged. It is worth
 ## 4. The work, in order
 
 ### 4.0 First — put the Capacitor project under version control  *(Mac, 20 minutes; blocks everything)*
+
+> **DONE 2026-09-18.** `kreithen/rounds-codex-native`, private, 26 files, no signing material and
+> no `www/`. The session then cloned it and — unexpectedly — was able to run `npx cap add android`
+> itself: the npm registry is reachable from a container even though `dl.google.com` is not, and
+> `cap add` only lays down a template. So the platform is generated and committed rather than
+> waiting on the Mac.
+>
+> **What the real project settled, replacing §4.3's and §4.6's guesses:** Capacitor **8.5.0**
+> (`Package.resolved`), so Node ≥ 22 and **targetSdk 36** — Play's requirement for a new app, free.
+> `appId com.roundscodex.app`, matching the Play Console draft. Associated domain
+> `applinks:roundscodex.com`, the single host `verify_routes.js` asserts.
 
 A session cannot add a platform to a project it cannot see. **Create a private repo
 `kreithen/rounds-codex-native`** and push `~/rounds-codex-ios` to it, with `www/`, `node_modules/`,
@@ -232,6 +263,41 @@ Mac to build. Until this is done, everything Android-side is a guess about a pro
    "hit-tests the viewport centre" properties; they are why it is a guard and not decoration.
 
 ### 4.3 Fourth — size: Play forces the asset-pack decision iOS was allowed to skip  *(session designs, Mac builds)*
+
+> # ✅ SETTLED 2026-09-21 — OPTION A WORKS.
+> **Capacitor's `WebViewLocalServer` reads a file out of a Play install-time asset pack with no
+> code change, no plugin and no Java.** Built and run by the physician on a Pixel 8 emulator,
+> Android 16 (API 36, arm64, Google Play image), deployed *from the app bundle* so the eleven packs
+> installed as split APKs — the build log shows `:app:extractApksFromBundleForDebug`. Galleries
+> open, full-size pages render, and they render in Airplane Mode.
+>
+> That was a reading of the source for twelve days and is now a result. **The design holds: 84.3 MB
+> base module against Play's 200 MB cap, 741.9 MB in eleven install-time packs.** Option B
+> (`RC_MEDIA_ROOT` streaming) is not needed and `add_media_root.js` stays unused.
+>
+> **Consequence for the listing, which was conditional on exactly this:** `PLAY-LISTING-DRAFT.md`
+> §7.4 is resolved in the app's favour. *"It works entirely offline — every page, image and question
+> is on your device"* and *"a downloadable PDF for each gallery"* are both TRUE as written. Nothing
+> to rewrite.
+>
+> **One bug found on the way, and nothing upstream could have caught it.** The packs were named
+> `rc-cardiac`, `rc-endocrine` and so on. A pack name becomes the bundle's **split name**, which
+> must be a valid identifier, so the build died at `:app:linkDebugManifestForAssetPacks` with
+> *"attribute 'split' in `<manifest>` tag is not a valid split name"* on all eleven —
+> while `verify_asset_packs.js` passed 48/48, `./gradlew projects` listed every module and the IDE
+> resolved them. AAPT enforces that rule at link time and nowhere else. Renamed to underscores
+> (free: nothing had shipped, and after a release a renamed pack is a NEW pack every device
+> re-downloads), with guards in `plan_asset_packs.js` and `wire_asset_packs.js` that fail on the
+> pre-fix input.
+
+> **WIRED INTO THE REAL PROJECT 2026-09-18** by `scripts/wire_asset_packs.js`: eleven
+> `settings.gradle` includes, eleven module `build.gradle` files and one `assetPacks` line, all
+> committed; the 742 MB of assets stays generated and gitignored, proven by copying all of it in
+> and reading `git status --untracked-files=all` (11 files, all build.gradle, zero media).
+> **The open question is unchanged and is now the only one**: whether `WebViewLocalServer` can
+> read out of a pack. `native/MAC-BUILD-ANDROID.md` §6 is the experiment, and it carries the trap
+> this file did not: `installDebug` installs the base module ONLY, so a base-only install would
+> 404 and read exactly like option A failing.
 
 > **MODULES BUILT 2026-09-09 — `scripts/build_asset_packs.js` + `scripts/verify_asset_packs.js`.**
 > Option A is now generated code rather than a plan: one command emits all 11 install-time pack
@@ -547,19 +613,34 @@ templates, and an Android launch email to the list. None of it before the store 
 
 ## 7. Open state to carry over
 
-- **Grandfathering has no Android design.** The public promise is "download free now, keep it free
-  for life". On iOS the plan is `AppTransaction.originalAppVersion`; **Play Billing has no
-  equivalent**. Options, none chosen: (a) a Play *product* — a free, one-time "founder" in-app item
-  granted to early installs, whose ownership Play Billing can query later; (b) a locally stored
-  install stamp (does not survive reinstall — weak); (c) an account, which contradicts everything
-  else. This must be decided **before** the paid launch, not before v1. Early *web* users are a
-  further, separate gap (`app-store-checklist.md`).
+- **Grandfathering: ✅ DECIDED 2026-09-14 — Option D, grandfather by SCOPE.** Full reasoning in
+  `native/GRANDFATHERING-android.md`, which also lists the iOS and marketing consequences that are
+  still open. **Nothing is required in the Android v1 build**, so this is off the critical path.
+  The decision was **grandfather by SCOPE, not by identity** — v1's content
+  stays free forever and the subscription gates only what is added after the paid launch — because
+  it is the only option that needs no mechanism in v1, cannot break on reinstall or a new device,
+  and closes the separate early-*web*-user gap at the same time. Its cost is commercial, not
+  technical: the current library can never be converted to paid.
+  **Two corrections to what this section previously said.** The local install stamp was called
+  "weak — does not survive reinstall"; that is wrong on current Android, because Auto Backup is
+  on by default and restores app data on reinstall before first launch, so the stamp does survive.
+  And the "free one-time founder product" was listed as though it were known to work — Play
+  one-time products have a per-market price range and $0 could not be confirmed as permitted, so
+  that option needs a Console check before anyone builds on it.
+  **The timing point that matters:** every option except the recommended one must ship in **v1**,
+  since they work by recording something at first launch and nothing reconstructs an install date
+  retroactively.
 - **Apple's Guideline 2.1 information request** (`app-store-checklist.md`) asked for a screen
   recording and a long written answer about the app's account model and content. Keep the recording;
   Play may ask for the same thing under its "login credentials for review" and health-app checks.
-- **Launch email** to the 36-person list is drafted in the admin dashboard (campaign
-  `92cb3898-4ac8-47fd-8962-362655ed203d`, status draft) and has not been sent as of this writing.
-  If it goes out before Android exists, the Android beta email is a second campaign.
+- **Launch email: SENT, not draft — this entry was stale.** Campaign
+  `92cb3898-4ac8-47fd-8962-362655ed203d` went out **2026-08-30 18:34 UTC to 25 recipients**
+  (`status: sent`). Read from Supabase 2026-09-14. The Android announcement is a second campaign.
+  **Two factual errors went out in it — see `marketing-brief.md` for the corrected wording, and do
+  not reuse the sent copy as a template.** The free-for-life promise in it is *safe*: under the
+  option D decision everyone keeps today's library free forever, so those 25 get exactly what they
+  were promised and the urgency framing, accurate under the plan in force when it was sent, has
+  simply become unnecessary.
 - **Play account type** is undecided and is the schedule's critical path (§4.1).
 - **Capacitor project version control** (§4.0) is the technical critical path.
 - Counts and the seven screenshot captures: ask the physician; rebuild rather than crop.

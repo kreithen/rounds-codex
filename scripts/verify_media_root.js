@@ -96,7 +96,7 @@ async function collect(page, port, mediaRoot) {
   const s2 = spawn('node', [path.join(__dirname, 'netlifysim.js'), OLD, String(PORT + 1)], { stdio: 'ignore' });
   await new Promise(r => setTimeout(r, 1000));
   const browser = await chromium.launch({
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+    executablePath: (process.env.RC_CHROME || '/opt/pw-browsers/chromium'), args: ['--no-sandbox'] });
 
   const ctxFor = async () => {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

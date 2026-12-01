@@ -72,6 +72,16 @@ const CASES = [
    GOOD, [['a rename', 'fn ', 'function ']], false],
   ['a declared DELETION -- the case that broke reversal',
    GOOD.replace(' rcSyncURL();', ''), [['the sync call', '', ' rcSyncURL();']], true],
+  /* The three replay modes. 'function ' occurs three times in GOOD, so the default mode refuses
+     it (two cases up); these say what the patcher actually did with a repeated needle. */
+  ["mode 'all': every copy replaced, and declared as such",
+   GOOD.split('function ').join('fn '), [['a rename', 'fn ', 'function ', 'all']], true],
+  ["mode 'first': only the first copy replaced, and declared as such",
+   GOOD.replace('function ', 'fn '), [['a rename', 'fn ', 'function ', 'first']], true],
+  ["mode 'all' declared, but the patcher only replaced the first",
+   GOOD.replace('function ', 'fn '), [['a rename', 'fn ', 'function ', 'all']], false],
+  ["mode 'first' declared for a needle that matches nothing",
+   GOOD, [['a rename', 'fn ', 'functionX ', 'first']], false],
 ];
 
 const RUNNER = `

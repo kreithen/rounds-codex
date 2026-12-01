@@ -90,7 +90,7 @@ if (!RC_PW || !fs.existsSync(path.join(RC_PW, 'node_modules', 'playwright-core')
 }
 const { chromium } = require(path.join(RC_PW, 'node_modules', 'playwright-core'));
 const { seedAuth } = require(path.join(HERE, 'rc_test_auth.js'));
-const CHROME = process.env.RC_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const CHROME = process.env.RC_CHROME || '/opt/pw-browsers/chromium';
 
 const PORT = 8961, PORT_B = 8962;
 const WIDE = 1366, NARROW = 1024;

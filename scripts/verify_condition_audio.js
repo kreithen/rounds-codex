@@ -35,7 +35,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
 
 (async () => {
   const b = await chromium.launch({
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+    executablePath: (process.env.RC_CHROME || '/opt/pw-browsers/chromium'),
     args: ['--no-sandbox'],
   });
   const ctx = await b.newContext();

@@ -104,7 +104,7 @@ async function run(browser, label, opts, expect) {
 
 (async () => {
   const b = await chromium.launch({
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+    executablePath: (process.env.RC_CHROME || '/opt/pw-browsers/chromium'), args: ['--no-sandbox'] });
   let fail = 0;
   const cases = [
     ['1 cancels the first confirm', { confirm1: false, typed: 'DELETE', mode: 'ok' },

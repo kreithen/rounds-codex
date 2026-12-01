@@ -37,7 +37,7 @@ const EXPECT = (() => {
 
 (async () => {
   const browser = await chromium.launch({
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+    executablePath: (process.env.RC_CHROME || '/opt/pw-browsers/chromium'),
     args: ['--no-sandbox'],
   });
   // A fresh context every run: the service worker is network-first with a cache fallback, so a

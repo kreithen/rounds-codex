@@ -1121,6 +1121,44 @@ Two consequences that are deliberate, not oversights:
   illustration pages, the live App Store Copyright field, and any doc recording what was previously
   shipped are records of fact. Do not "fix" them — rewriting a record to match today makes it wrong.
 
+## Grandfathering — DECIDED 2026-09-14, and it is not what the older docs say
+
+**Grandfather by SCOPE, not by identity, on BOTH platforms.** Everything in v1 stays free for
+everyone permanently; the subscription gates only material added after the paid launch. **Nobody is
+identified as an early user, so there is no entitlement to track and nothing to ship in either v1.**
+Full reasoning, including the three Android mechanisms measured and rejected, is in
+`native/GRANDFATHERING-android.md`.
+
+**`AppTransaction.originalAppVersion` is no longer used.** `app-store-plan.md`, `store-strategy.md`,
+`app-store-checklist.md`, `HANDOFF-native-ios-app.md` and `app-store-submission-draft.md` all
+carried it and are now struck through rather than rewritten — the reasoning in them was correct for
+the design it described. **Do not "restore" it from an older copy.**
+
+**The cost, which is commercial and was the physician's call:** the current library — 183
+conditions, 1,840 quiz questions, 102 galleries, the calculators, the audio — can never be
+converted to paid.
+
+**Consequence for copy: there is no deadline and no early-user category.** Never write urgency on
+"install before it costs money"; someone installing a year later gets the same library free.
+`marketing-brief.md` carries the approved wording.
+
+## Claims about the app — two errors have actually shipped
+
+**Derive every count with `node scripts/read_shipped_counts.js <web-clone>`**, never from a document
+and never from memory, then check the copy with `node scripts/verify_listing_counts.js <web-clone>
+[doc...]`.
+
+**The 2026-08-30 launch email went out to 25 people with two wrong claims**, and both are the same
+shape — a real number attached to the wrong noun, which is the kind that survives a proofread:
+- *"2,900+ USMLE & NCLEX questions"* — USMLE + NCLEX is **1,160**. ~3,000 is the total across all
+  three banks, including the 1,840 condition quizzes, which are neither.
+- *"183 conditions across 25 specialties"* — the conditions span **21 categories**. 25 is real on a
+  different axis (resident entries, guideline updates).
+
+**"Practice questions" means the 1,840 condition quizzes** in both store listings. For the sum, say
+**"3,000 questions in all"** — my own first correction said "3,000 practice questions" and the guard
+caught it, which is the same ambiguity again.
+
 ## Launch, marketing and the App Store
 Three files, each canonical for its own subject. **Read the relevant one before writing anything
 that will be seen outside the app** — they exist so the copy and the decisions do not drift.
@@ -1281,7 +1319,97 @@ physician's Mac. Do not hand over something that has never been compiled.
 not a deletion: three in-app surfaces still assert an account exists, and the Privacy page's "we
 hold your email address" would contradict a "Data Not Collected" privacy label outright.
 
-## The native Android app — ITS OWN CONVERSATION (2026-09-09)
+## The native Android app — ITS OWN CONVERSATION (2026-09-09, updated 2026-09-14)
+
+> **Where it stands after 2026-09-17.** The **Google Play organization account is created and FULLY
+> VERIFIED** — developer name `Rounds Codex`, account ID `4703111188826193257`, owner
+> `admin@roundscodex.com`, organization **ROUNDS CODEX, LLC**, D-U-N-S **`148718973`**.
+> Website ✅ (Search Console domain property, GoDaddy), identity ✅ (the Articles of Organization PDF
+> was accepted — the $5 Certificate of Status fallback was never needed), **both phone numbers ✅**,
+> which unlocked on their own once the first two cleared. **`Create app` is active and a Draft app
+> already exists**: `Rounds Codex: Clinical Atlas`, package **`com.roundscodex.app`** — the same name
+> `native/android/intent-filters.xml` and `scripts/make_assetlinks.js` already assume.
+> **§4.0 IS DONE (2026-09-18).** `kreithen/rounds-codex-native` is private and holds the Capacitor
+> project; the **Android platform is generated, patched and pushed**. A session turned out to be able
+> to run `npx cap add android` itself — the npm registry is reachable here even though
+> `dl.google.com` is not, and `cap add` only lays down a template. **Capacitor is 8.5.0**, so Node
+> ≥ 22 and **targetSdk 36**, which is Play's requirement for a new app. Everything left needs the
+> Android SDK: **`native/MAC-BUILD-ANDROID.md`** is the ordered command list.
+> **§4.3 IS SETTLED (2026-09-21) — OPTION A WORKS.** `WebViewLocalServer` reads a file straight out
+> of a Play **install-time asset pack**, with no code change, no plugin and no Java. Built and run by
+> the physician on a Pixel 8 emulator (Android 16 / API 36, arm64, Google Play image), deployed
+> **from the app bundle** so the eleven packs installed as split APKs (`:app:extractApksFromBundleForDebug`
+> in the log). Galleries open, full-size pages render, and they render in Airplane Mode. So the size
+> design holds: **84.3 MB base against Play's 200 MB cap, 741.9 MB in eleven install-time packs**;
+> option B (`RC_MEDIA_ROOT` streaming) is not needed and `add_media_root.js` stays unused, and
+> `PLAY-LISTING-DRAFT.md` §7.4's offline claim is TRUE as written.
+> **`installDebug` and a plain Run install the base module ONLY**, so a gallery 404s there and reads
+> exactly like the design failing — deploy from the bundle (Run → Edit Configurations → Deploy:
+> “APK from app bundle”) before concluding anything.
+> **STEPS 5–7 ARE DONE (2026-09-21).** Upload key generated (`~/rounds-codex-upload.jks`, alias
+> `upload`, on the physician's Mac and nowhere else); signed release bundle **808 MB / 847 MB
+> installed / 8m 22s download**, all eleven packs in it, uploaded to **Internal testing** as
+> version 1 (1.0), targetSdk 36. Play raised nothing about size, asset packs or large screens — the
+> only two warnings were "no testers specified" and "no deobfuscation file", and the second is
+> correct and permanent (`minifyEnabled` is false because the Java layer is a shell and the real
+> code is JavaScript, which R8 never touches). **`assetlinks.json` shipped live as v150**, app
+> signing key SHA-256 `82:36:E4:...:FA:01`, `roundscodex.com` only.
+> **INSTALLED FROM GOOGLE PLAY AND VERIFIED, 2026-09-21.** Pixel 8 emulator (Google Play system
+> image), internal testing track, `installer=com.android.vending` — so galleries render from
+> **Play-delivered** asset packs, not a local bundle extraction; a gallery never opened before
+> still renders in Airplane Mode; and `roundscodex.com/c/chf` in Chrome opens the app, which proves
+> v150's `assetlinks.json` end to end. **Check provenance with
+> `adb shell pm list packages -i com.roundscodex.app` before believing such a test** — a Studio Run
+> reinstalls the debug build and looks identical. Uninstall that debug build first or Play refuses
+> the install on the signature mismatch, and read "Something went wrong on our end" straight after
+> publishing as propagation of 847 MB rather than a bad bundle. `adb` is at
+> `~/Library/Android/sdk/platform-tools`, not on PATH.
+> **Two Console traps worth keeping.** *App integrity* is now a signpost that forwards to *Protected
+> with Play*, and the certificates are on NEITHER — go straight to
+> `.../app/<APP-ID>/keymanagement`. And on that page **the only fingerprint rendered as plain text
+> is the UPLOAD key's**; the app signing key's sits behind copy chips with no visible value, so
+> reading one off the page by eye gives you the wrong one. Copy the **Digital Asset Links JSON**
+> block at the bottom instead — Google builds it from the right key.
+> **Capacitor's `org.gradle.jvmargs=-Xmx1536m` cannot write this bundle.** `FinalizeBundleTask`'s
+> `AabFlinger` buffers entries while zipping ~830 MB and dies with `OutOfMemoryError: Java heap
+> space`; raised to 4 GB in the native repo. It presents as **nothing at all** in Studio's Build
+> Output — the daemon goes away, so there is no FAILURE block and the log just stops after the task
+> name. Only `./gradlew --stacktrace` from a terminal names it. It also succeeded once before
+> failing, because how close the default runs to the limit depends on what the daemon is still
+> holding from earlier tasks.
+> **LIVE ON GOOGLE PLAY 2026-10-01** — `play.google.com/store/apps/details?id=com.roundscodex.app`,
+> approved on submission 1 after nine days in review. A support ticket opened on 30 Sep (day 8,
+> which is Google's own threshold for asking) was never answered and did not need to be; the review
+> simply took its time. **Nine days is normal for this shape of submission** — first app from an
+> account verified five days earlier, medical category, 847 MB in eleven asset packs — and a
+> weekend inside it meant day 8 was only six business days. Policy status stays empty until an app
+> has been reviewed, so an empty Policy status page during review is the correct state, not a
+> missing item.
+> **roundscodex.com was updated the same day** (commit `4425ae2`, Netlify deploy `6abe93c9`, state
+> `ready`): both official store badges, `operatingSystem "iOS, Android"`, both stores in the
+> JSON-LD `downloadUrl`, and the live copy corrected — it had been carrying BOTH 2026-08-30
+> launch-email errors plus "free for life" eight times, contradicting the 2026-09-14 grandfathering
+> decision. The landing work lives on `claude/native-android-app-fzzjss`; only `landing/` was
+> pushed to `main`, so `scripts/verify_listing_counts.js` — which now covers the landing page's own
+> wording and checks 23 counts — is still branch-only and nothing on `main` runs it.
+> (historic) **SUBMITTED TO GOOGLE 2026-09-22 09:38 — submission 1, In review.** Production release 1 (1.0),
+> store listing, app content and store settings, all countries. Outcome arrives by email to
+> `admin@roundscodex.com`; Managed publishing is OFF, so an approved app publishes itself.
+> **The last trap, and it cost a morning: "Send app for review" is greyed out with "complete the
+> required steps in the app dashboard" even when every setup task is done**, because it submits a
+> PRODUCTION release and there wasn't one. The chain is hidden at the BOTTOM of the Dashboard under
+> *Create and publish a release → View tasks*: select countries, create the release, preview,
+> submit. Worse, **the setup checklist DISAPPEARS when it completes**, so "everything is done" and
+> "the card is missing" look identical — do not read the empty space as either. Use **Add from
+> library** rather than Upload: the internal bundle is the one proven to install from Play.
+> Free/paid is already locked to **Free** by the internal-track publish, which is what option D
+> wanted.
+> One non-blocking follow-up remains: the Console's unread notifications.
+> **Grandfathering is DECIDED (option D, both platforms)** — see the section below. Built 2026-09-14:
+> `scripts/verify_routes.js` (the five-places route invariant),
+> `native/android/intent-filters.xml`, `scripts/make_assetlinks.js`.
+
+
 Rounds Codex on Google Play. Branch **`claude/native-android-app`**, based on
 `claude/native-ios-app` (NOT `main` — the payload scripts have never been merged).
 **Read `HANDOFF-android-app.md` first**; it carries the whole plan, the Play-specific decisions and

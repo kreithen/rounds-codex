@@ -593,9 +593,18 @@ change, no plugin and no Java.**
 ⚠ **That is a reading of the source, not a result. Nobody has run it, and a container cannot.**
 This is the experiment:
 
-1. Build and install on the emulator.
+1. Build and install on the emulator — **from the BUNDLE, not `installDebug`.** See below.
 2. **Airplane Mode.**
 3. Open a Cardiac gallery and open a full-size page. Then play a recording.
+
+⚠ **`installDebug` and Android Studio's plain Run install the base module ONLY.** Install-time asset
+packs ship as *split APKs*, and a base-only install does not carry the splits — so the galleries
+would 404 and it would look exactly like option A failing, when in fact it had never been installed.
+That is the wrong conclusion drawn from the right observation, and it would cost a day. Build the
+bundle and install the APK set (`bundletool build-apks --local-testing` then `install-apks`), or set
+Run → Edit Configurations → **Deploy: "APK from app bundle"**. Confirm the exact flags against
+Google's current docs — `developer.android.com` is blocked by this session's proxy, so they are from
+memory; the shape of the trap is not in doubt. `native/TESTING-ON-ANDROID.md` has the four levels.
 
 If it renders, option A is settled and the other ten packs are already built. If it 404s, stop and
 take B — do not spend a day on it. **Either way, write the answer into
@@ -619,13 +628,46 @@ it in a review.**
 **Whichever wins, write it down in `HANDOFF-android-app.md` §4.3 with the date.** This is the open
 question the whole Android size story hangs on.
 
+> ## ✅ MEASURED 2026-09-14 — the base module is **84.2 MB**, against a 200 MB cap
+> Built from the live v134 tree:
+> `node scripts/build_native_payload.js ../rounds-codex-app <out> --platform android --asset-packs`
+>
+> | | |
+> |---|---|
+> | stripped into asset packs | 1,153 files, **741.9 MB** |
+> | removed as unreachable | 174 files, 82.1 MB |
+> | **base module payload** | **84.2 MB — 115.8 MB of headroom** |
+>
+> Two caveats stated rather than buried. That is the **uncompressed** payload measured against a
+> **compressed** cap, so the real figure at upload is smaller and the headroom is conservative in
+> the right direction — but Play computes the authoritative number, not us. And this assumes the
+> **asset-pack** route; the streaming alternative (`RC_MEDIA_ROOT`) changes what the listing may
+> claim about offline use, and that decision is still open below.
+
 ⚠ Play's documented ceilings: **200 MB compressed download for the base module** and **100 asset
 packs maximum** are confirmed; the handoff's figures of 1 GB combined for install-time packs and
 2 GB for all packs could not be re-verified here (`support.google.com` is blocked by the egress
 proxy). 742 MB is comfortably under any of them, and **Play Console computes and displays the real
 compressed size at upload**, which is the only number that decides anything.
 
-## 6b. The account exists — verification, and which document Google wants
+## 6b. The account exists and is FULLY VERIFIED — `Create app` is unlocked
+
+> **Settled 2026-09-17.** All three verifications carry green ticks on the Developer account
+> page: identity, organization website, and **both phone numbers** — the last one, which was
+> locked behind the first two. The *"Finish setting up your developer account"* banner is gone
+> from the Console home, replaced by *"All of your apps have been successfully registered to meet
+> Android developer verification requirements."* **`Create app` is active, and an app already
+> exists**: `Rounds Codex: Clinical Atlas`, package **`com.roundscodex.app`**, status **Draft**,
+> 0 installed audience. That package name is the one already written into
+> `native/android/intent-filters.xml` and assumed by `scripts/make_assetlinks.js`, so nothing
+> downstream needs changing.
+> **Nothing about the account blocks the build any more.** The one remaining blocker on real
+> Android code is §4.0 — the Capacitor project exists only on the physician's Mac and has never
+> been pushed to a repo this session can reach.
+> Two things still worth a look, neither blocking: the Console's **unread notifications**, and
+> whether the Draft is set to **Free** (free→paid is irreversible once published; Free is the
+> correct setting under the grandfathering decision, where the subscription is an in-app product
+> rather than a paid app).
 
 **Play Console organization account created 2026-09-11.** Developer name **Rounds Codex**,
 account ID **`4703111188826193257`**, owner `admin@roundscodex.com`. Registration answers used:
@@ -635,8 +677,9 @@ app category **Telehealth or medical apps** only.
 **Contact details as set, confirmed on the Developer account page 2026-09-11:** account owner
 `admin@roundscodex.com` (Joshua Kreithen); contact AND public developer email both
 **`teacher@roundscodex.com`**, green-ticked as verified — which settles the open question of whether
-that mailbox receives mail; both phone numbers `+19413455233`, not yet verified. Organization shows
-as **ROUNDS CODEX, LLC**, website `https://roundscodex.com/`, no associated developer accounts.
+that mailbox receives mail; both phone numbers `+19413455233`, **verified 2026-09-17**. Organization
+shows as **ROUNDS CODEX, LLC**, 1 S School Ave Ste 800, Sarasota 34237-6045, website
+`https://roundscodex.com/`, no associated developer accounts.
 
 ⚠ The public developer email and Google's private contact address are the same mailbox. Deliberate
 and fine, but it means the address published on the store listing — and therefore scraped — is also
@@ -645,17 +688,20 @@ will be removed unless you act within 48 hours"). Real enforcement always appear
 status** in the Console; open the Console directly rather than following a link in mail. The public
 address can be changed later independently of the contact one.
 
-Three verifications gate `Create app`, and the third is gated on the first two:
+Three verifications gated `Create app`, and the third was gated on the first two. **All three are
+done** — kept below because the order and the document traps are what a repeat of this would hit:
 
-1. **Verify your identity** — a government ID for the individual, not the company. Google's warning
-   (*"Do not edit or manipulate documents"*) includes the helpful edits: cropping to the card,
-   de-skewing, brightening, or running it through a scanner app. Photograph it flat and upload the
-   original.
+1. **Verify your identity** — ✅ **DONE.** A government ID for the individual, not the company,
+   plus the organization document. Google's warning (*"Do not edit or manipulate documents"*)
+   includes the helpful edits: cropping to the card, de-skewing, brightening, or running it through
+   a scanner app. Photograph it flat and upload the original. **The Articles of Organization PDF was
+   accepted** — the fallback Certificate of Status below was never needed.
 2. **Verify your organization's website** — `roundscodex.com`. ✅ **DONE 2026-09-11**, via a
    Search Console **Domain** property. Google detected GoDaddy and wrote the TXT record itself
    over an OAuth grant to the GoDaddy account — no hand-copied record, no Netlify involvement.
    See §6c: the first two attempts failed because the zone is not where the site is served from.
-3. **Verify your phone numbers** — locked until 1 and 2 clear.
+3. **Verify your phone numbers** — ✅ **DONE 2026-09-17.** Locked until 1 and 2 cleared, and it
+   unlocked on its own once they did; there was nothing to chase.
 
 ⚠ **The organization document: a Sunbiz search-result screenshot is NOT accepted.** Google's
 category is *"a state-issued certificate of business registration or incorporation"*, and the
@@ -673,11 +719,11 @@ CP 575 confirming an EIN) is not available. No EIN is needed to register or to p
 One **will** be needed for business banking and for the **Paid Applications agreement** when the
 subscription lands; it is free and issued instantly by the IRS.
 
-⚠ **The live site still names the wrong entity at the time of writing.** `rounds-codex-app` is on
-v133, whose footer carries `© 2026 Rounds Codex, Inc.` — `scripts/stamp_version.js` was corrected
-to `LLC` on 2026-09-11 but nothing has been deployed since. Google inspects the organization's
-website during verification, so **fix this before submitting step 2** if there is time: re-run the
-stamper and ship a v134. Deploying touches the live repo, so it needs the physician's go-ahead.
+**The live site's entity name was fixed before verification was submitted.** It was on v133 with
+`© 2026 Rounds Codex, Inc.` in the footer; `scripts/stamp_version.js` was corrected to `LLC` and
+**v134 shipped 2026-09-11**. Worth recording because Google inspects the organization's website
+during verification, and the name on the site disagreeing with the name on the filing is exactly
+what that check is for.
 
 ## 6c. DNS for roundscodex.com is at GODADDY, and there is a live SPF defect
 
@@ -744,7 +790,28 @@ fingerprint does not exist until you have uploaded a bundle. So the order is fix
    says out loud whether verification succeeded.
 
 The manifest side goes in `android/app/src/main/AndroidManifest.xml`, inside `.MainActivity` —
-the template ships with only the LAUNCHER filter, so this is an addition:
+the template ships with only the LAUNCHER filter, so this is an addition.
+
+**The canonical copy is `native/android/intent-filters.xml`** — paste from there rather than from
+the block below, and run the guard that keeps it honest:
+
+```
+node scripts/verify_routes.js <web-clone>
+node scripts/verify_routes.js <web-clone> --manifest android/app/src/main/AndroidManifest.xml
+```
+
+`verify_routes.js` enforces the five-places rule stated at the end of this section. Each of the five
+fails **silently and differently** — a missing `_redirects` line 404s at Netlify, a missing
+`RC_OPEN_ROUTES` letter lets the login wall eat the share link, a missing `RC_ROOT` letter makes
+every `content/*.json` 404 and boots the app to "Content didn't load" with no page error — so
+nothing surfaces a dropped route except a person noticing one surface is broken. It also refuses an
+intent filter without `autoVerify="true"` and one naming any host but `roundscodex.com`.
+Exercised against five injected defects (a route dropped from `_redirects`, from the AASA, a route
+added to the web but not Android, `autoVerify` removed, `netlify.app` added as a second host): all
+five exit 1 and name the specific route or host. Once the Capacitor project exists, point
+`--manifest` at the real file so the check measures what ships.
+
+For reference, the block itself:
 
 ```xml
 <intent-filter android:autoVerify="true">

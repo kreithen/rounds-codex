@@ -13,8 +13,8 @@
  *        node scripts/verify_quiz_items.js http://127.0.0.1:8501 stroke:8 osa:4
  */
 'use strict';
-const CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
-const {chromium} = require('/opt/node22/lib/node_modules/playwright/node_modules/playwright-core');
+const CHROME = (process.env.RC_CHROME || '/opt/pw-browsers/chromium');
+const {chromium} = require('./lib/pw').load();   // finds it via RC_PW or the global install
 
 const [, , BASE, ...SPECS] = process.argv;
 if (!BASE || !SPECS.length) {

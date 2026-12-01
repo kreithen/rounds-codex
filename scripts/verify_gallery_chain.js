@@ -20,7 +20,7 @@ const { chromium } = require(process.env.RC_PW);
 const { seedAuth } = require('./rc_test_auth');
 const PORT = process.argv[2];
 (async () => {
-  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+  const b = await chromium.launch({ executablePath: (process.env.RC_CHROME || '/opt/pw-browsers/chromium'), args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   await seedAuth(ctx);          // the login wall covers everything; see rc_test_auth.js
   const p = await ctx.newPage();

@@ -127,7 +127,13 @@ TARGETS = [
     ('icons/icon-maskable-512.png',         512, 0.62, None),
     ('icons/apple-touch-icon.png',          180, 0.70, None),
 ]
-PLAY = ('native/play-graphics/play-icon-512.png', 512, 0.70, None)
+# 0.62, NOT 0.70, and that is a record of fact rather than a preference. The icon uploaded to
+# Google Play (live since 2026-10-01) was made on the Android line from the site's own
+# icons/icon-maskable-512.png -- this script's maskable output -- so the store carries the 62% mark.
+# This target reproduces THAT file, pixel for pixel, so re-running the generator can never quietly
+# swap the repo's copy of a store asset for something the store does not have. If the Play icon is
+# ever deliberately changed, change it in the Play Console first and this number second.
+PLAY = ('native/play-graphics/play-icon-512.png', 512, 0.62, None)
 # The LANDING site's home-screen icon, staged for `main` and deliberately not pushed there -- see
 # native/landing-icons/README.md, and native/landing-aasa/ for the same arrangement.
 #
@@ -171,6 +177,14 @@ for rel, img in built:
           f'{f" {old//1024} kB" if old else ""}')
     if APPLY:
         os.makedirs(os.path.dirname(dest), exist_ok=True)
+        # Leave a file alone when it already holds exactly these pixels. Several of these are
+        # copies of record of something uploaded to a store, and re-encoding one changes its bytes
+        # (and its md5 in the docs) for no change anyone can see.
+        if os.path.exists(dest):
+            cur = Image.open(dest)
+            if cur.size == img.size and \
+               ImageChops.difference(cur.convert('RGBA'), img.convert('RGBA')).getbbox() is None:
+                continue
         img.save(dest)
 
 if not APPLY:

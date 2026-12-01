@@ -42,7 +42,7 @@ const FORBIDDEN = ['free', 'sale', 'best', 'top', 'new', 'discount', 'million', 
 
 (async () => {
   const browser = await chromium.launch({
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+    executablePath: (process.env.RC_CHROME || '/opt/pw-browsers/chromium'), args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   const p = await ctx.newPage();
   await p.goto('file://' + SRC, { waitUntil: 'networkidle' });
