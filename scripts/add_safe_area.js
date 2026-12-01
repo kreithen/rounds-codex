@@ -393,10 +393,15 @@ const SCRIPT = `<script id="${MARK}-js">
       }
     }
   }
+  /* A fold or a rotation fires resize many times over. Walking every rule of every stylesheet on
+     each one is wasted work when nothing has changed, so the walk happens only when the insets
+     moved or a stylesheet was added (the count is compared; three parts of the app inject one). */
+  var lastS=-1, lastSheets=-1;
   function apply(){
     var i=read();
     if(!i) return;
-    var s=Math.round(i.left+i.right);
+    var s=Math.round(i.left+i.right), n=document.styleSheets.length;
+    if(s===lastS&&n===lastSheets) return;
     scan();
     for(var k=0;k<known.length;k++){
       var e=known[k];
@@ -406,6 +411,7 @@ const SCRIPT = `<script id="${MARK}-js">
         e.s=s;
       }catch(x){}
     }
+    lastS=s; lastSheets=n;
   }
   function soon(){ apply(); clearTimeout(timer); timer=setTimeout(apply,300); }
   /* One line to read on a device, from Safari's Web Inspector or chrome://inspect: the four insets
