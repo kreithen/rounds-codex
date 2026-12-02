@@ -1290,14 +1290,31 @@ Apple's first folding iPhone shipped in autumn 2026, after the model's training.
 about the device was read from Apple's pages that day or derived from them; nothing is from
 memory.** The Mac steps are the **1.1 section at the top of `native/MAC-RUNBOOK.md`**.
 
-**What the device is, as far as a layout cares** (Apple publishes screenshot sizes and NO point
-sizes or insets — these are divisions by 3, not quotations):
+**2026-12-02: IT RAN, on the iPhone Duo simulator (Xcode 27.2, iOS 27.2, the physician's Mac).**
+The project compiled first time with the App plugin and the 8.5.1 runtime. **WKWebView does report
+the side strip through `env()`** — nothing sat under it in any of five positions — so the native
+fallback was never needed. It **unfolds to landscape** and the v152 rail switched on at the real
+size. The clock is white. With the phone open the app follows all four turns although iPhone
+"Upside Down" is unticked in the project. The quiz measured 174 | 174, as designed.
 
-| | points | what the app does there |
-|---|---|---|
-| **outer display** (closed) | ~466 × 678 | a strip down one side holds the clock, camera and bars; ~382 usable. The phone layout. |
-| **inner, as it unfolds** | ~951 × 669 | the strip stays on the side. **The tab bar becomes a side rail** (v152), three cards across, three of them on screen without scrolling, 520 reading column. |
-| **inner, held upright** | ~669 × 951 | ordinary top and bottom bars. Fluid container, three cards across. |
+**What the device is, as far as a layout cares** (Apple publishes screenshot sizes and NO point
+sizes or insets — the sizes are divisions by 3, and the insets are MEASURED off simulator
+screenshots, good to a point or two; `rcSafeArea()` has still never been typed):
+
+| | points | insets | what the app does there |
+|---|---|---|---|
+| **outer display** (closed) | 466 × 678 | right 84, bottom 34 | a strip down one side holds the clock, camera and bars; 382 usable. The phone layout. |
+| **inner, as it unfolds** | 951 × 669 | right 84, bottom 34 | the strip stays on the side. **The tab bar becomes a side rail** (v152), three cards across, three of them on screen without scrolling, 520 reading column. |
+| **inner, held upright** | 669 × 951 | top 84, bottom 34 | ordinary top and bottom bars. Fluid container, three cards across. |
+| closed, on its side | 678 × 466 | left ~87, bottom 34 | status bar hidden, the camera's band on the left. |
+
+**The best ruler for an inset turned out to be our own CSS.** The first reading (off where the tab
+bar and a button sat) gave top 79 and, carried over from a phone on its side, bottom 21 in
+landscape. Then two screenshots showed the viewer's page, whose width is
+`(100vh − 132 − top − bottom − max(0, top − bottom − 4)) / 1.5` — the insets, as the app itself read
+them. 437.2pt wide upright means top **84** (79 would give 443); 333.8 unfolded means bottom **34**
+(21 would give 344). One strip, 84 wide whichever way it runs. **When a number matters, find the
+place the app already computes with it and measure that.**
 
 - **The SDK decides compatibility, not a setting.** *"Apps built with the iOS 27.1 SDK or later are
   optimized for iPhone Duo."* Older SDK → **compatibility mode**, a phone-sized window — which is
@@ -1328,8 +1345,8 @@ sizes or insets — these are divisions by 3, not quotations):
   2007 × 2853 / 2853 × 2007 inner) puts it on the product page. From April 2027 every upload needs
   the iOS 27 SDK and Duo screenshots become required for 27.1 builds.
 
-**Six pieces of work. Four are in the web tree (v151, v152 and v153, all LIVE 2026-12-01), two are
-in the payload chain only, and the last also needs a plugin in the native project.**
+**Seven pieces of work. Four are in the web tree (v151, v152 and v153, all LIVE 2026-12-01), three
+are in the payload chain only (4, 5 and 7), and item 5 also needs a plugin in the native project.**
 
 1. **`scripts/fix_review_link.js` — "Leave us a review" had never opened a store.** Installed
    2026-08-01 with `var RC_REVIEW_URL=''` and a toast saying the app was not in the store yet; both
@@ -1438,6 +1455,47 @@ in the payload chain only, and the last also needs a plugin in the native projec
    `native/MAC-BUILD-ANDROID.md`, top section — and that file's asset-pack copy loop had said
    `rc-*` since the modules were renamed `rc_*`: with a hyphen it matches nothing, silently.
 
+7. **The full-screen illustration takes the height of the screen from 600px wide (2026-12-02,
+   payload only, `scripts/add_safe_area.js`).** Asked for from the simulator: *"Can we make the
+   individual gallery page larger to fill more of the screen?"* Open Duo upright 437 → **545pt**
+   wide, unfolded 335 → **413pt**; iPad 13" landscape 565 → 643; a phone on its side 191 → 269.
+   - **The old page was already the largest that leaves nothing on top of it.** 132px stay free
+     for the two bars, plus the insets, whether or not the bars are showing — and they fade 2.8s
+     after every touch, leaving a small page in a black screen. So **any enlargement means the
+     bars sit OVER the page while they show**, and that is the trade the physician was shown in a
+     before/after picture rather than something to hide. Say so when it comes up again.
+   - Because they now sit on artwork, the bars are floating pieces with their own backing: the
+     title in a pill, the dots and thumbnails in ONE centred panel, the hint above it. The shipped
+     gradients are nearly clear at the level of their own text — fine on black, unreadable on a page.
+   - **`.viewer` takes PADDING top and bottom here, though it takes BORDERS at the sides.** Not a
+     contradiction: the bars are absolute and add their own insets, so padding moves only the
+     stage — which is the aim. The stage becomes the safe area exactly, and three things follow
+     for free: the page is centred in it, the arrows (50% of the stage) are level with the page,
+     and **the zoom's pan limits stay symmetrical** (`gClamp` reads the stage and assumes the page
+     is centred in it). Offsetting the page instead would leave a strip of a zoomed page that
+     cannot be brought into view. A zoomed page is now clipped at the safe area, not the glass.
+   - **`.zhint.hide` is `opacity:0` and nothing else**, which never mattered while the hint sat
+     below the page. Over the page, the invisible hint swallowed the swipe or double-tap that
+     landed on it. `pointer-events:none` — it is a caption. **The new check found this in my own
+     first draft**: 10 failures, one per large device, before the fix.
+   - `.vbot.hide` animates `transform`, so the panel is centred with auto margins, not translateX.
+   - **Phones are identical, proved element by element**: seven windows under 600px, all 52
+     elements of the viewer, bars showing, faded, and on another page — 0 differences; two windows
+     from 600px as the control, 52 of 52 differ. The closed Duo (466 wide) is a phone here.
+   - `verify_safe_area.js`: **1,654 passed, 0 failed**; against that morning's payload the same
+     suite fails **68** times, every one a new viewer check on a device from 600px. Below 600 the
+     title-clear-of-the-page rule (trap five below) still stands and is still asserted.
+   - Real touch over CDP at four sizes (swipes both ways, from the faded hint, across the page's
+     top and bottom edge, across a gallery boundary; double-tap zoom, pan, reset; arrow,
+     thumbnail, dot, Close): all pass. **Not run on WebKit** — the physician's simulator is the proof.
+   - **The website's viewer is unchanged.** The tier is in the payload's block only, so no deploy
+     was needed on the day of the build. Bringing it to the web tree is a deploy and a decision.
+   - **Pre-existing, seen while here, NOT fixed:** on a phone the hint pill sits ON the row of dots
+     (`.zhint{bottom:96px}` against dots at 104–110px), and the dots paint over its text. Web
+     tree, every device, since the viewer shipped. Cosmetic; it needs a deploy.
+   - The runbook's check is **nine numbers now: `1 2 0 6 2 1 1 1 1`** (the fourth went 5 → 6: the
+     tier is one more `(min-width:600px)` rule).
+
 **Five traps from the safe-area work, each of which cost a wrong first answer:**
 
 - **"This block is appended last, so it wins" is true of every LATER BREAKPOINT too, and of nothing
@@ -1474,13 +1532,15 @@ in the payload chain only, and the last also needs a plugin in the native projec
   device that a picture caught what 1,300 checks did not. `.vslide` now also subtracts
   `max(0px, top − bottom − 4px)`: zero on everything already shipped (an upright iPhone is limited
   by width; an iPad is 24 over 20), 6px of room where it bites. `verify_safe_area.js` asserts the
-  gap and fails on exactly that one device against the 12-01 payload. The runbook's greps are
-  eight now, and the eighth is this.
+  gap and fails on exactly that one device against the 12-01 payload. The runbook's eighth grep
+  is this. *(Later the same day the rule became a PHONE rule: from 600px the viewer is arranged
+  the other way round — item 7 above. With the real top inset, 84, the overlap would have been
+  17pt, not 8.)*
 
 **`rcSafeArea()`** is in every payload: type it in Safari's Web Inspector (or `chrome://inspect`)
 and it prints the four insets the page was really given, the usable width and how many rules it
-moved. **The first real measurement of a Duo will come from the physician typing that**, and until
-then the device rows in `verify_safe_area.js` are a labelled MODEL. If it reads 0 while the app is
+moved. **It has still not been typed (2026-12-02)**; the device rows in `verify_safe_area.js`
+marked `simulator` were measured off screenshots instead, and the rest are labelled MODEL. If it reads 0 while the app is
 drawn under the strip, WebKit is not reporting the strip and the fix is native (pin the web view to
 the safe area's side edges) — **deliberately not written**, because it would be uncompiled Swift for
 a case that may not exist.
@@ -1498,8 +1558,10 @@ a case that may not exist.
   appearance, i.e. dark-on-dark in light mode.
 
 **Still true and easy to forget:**
-- **Nothing here has run on WebKit, iOS or a Duo.** Chromium against a model. The runbook's step 4
-  is the proof, and it says which of two failures means what.
+- ~~**Nothing here has run on WebKit, iOS or a Duo.**~~ **It has run on the Duo SIMULATOR
+  (2026-12-02), which is WebKit, and the layout held in five positions.** Still true: no real
+  Duo, no real iPhone on this build yet, and the afternoon's larger viewer has been seen only in
+  Chromium until the physician rebuilds. The runbook's step 4 says which of two failures means what.
 - **The partly-folded posture is not handled.** Native apps get `ReservedRegion`; nothing
   equivalent is verified for a web view. **Looked for again 2026-12-01:** Apple's engineers'
   summary of their Duo group lab (forums thread 847644) describes Viewport Segments and Device
@@ -1513,9 +1575,9 @@ a case that may not exist.
   app. Xcode 27.2 lists Duo screenshots as possibly **black for a few minutes after boot**; forum
   users report black captures in every pose but closed. **None of the Apple pages read that day
   gives a point size or an inset**, so the device rows stay a model until `rcSafeArea()` is typed.
-- **The unfolded display's natural orientation is LANDSCAPE** — my reading of Apple's sizes, not
-  Apple's words (951 is about twice the closed width, 669 matches the closed height). That shape is
-  what the v152 rail is for. **If the real window is outside 900–1023 × 500–720 the rail simply
+- **The unfolded display's natural orientation is LANDSCAPE** — CONFIRMED on the simulator
+  2026-12-02 (until then it was my reading of Apple's sizes: 951 is about twice the closed width,
+  669 matches the closed height). That shape is what the v152 rail is for, and the rail came on. **If the real window is outside 900–1023 × 500–720 the rail simply
   does not switch on** and the app shows v151's layout, which works; the runbook asks for
   `rcSafeArea()` and `innerHeight` so the box can be corrected from a real number.
 - **Android gets all of this at its next build** — same chain, same bytes — including the sidebar

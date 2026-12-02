@@ -72,6 +72,15 @@
  *   H  the overlays -- gallery viewer, NCLEX, the medical disclaimer -- keep their own contents
  *      inside the safe rectangle. They are position:fixed;inset:0, so nothing on <body> reaches
  *      them and each needs its own rule.
+ *      THE VIEWER HAS TWO ARRANGEMENTS, and which is checked depends on the window (2026-12-02):
+ *      under 600px the page sits BETWEEN its two bars and the title must be clear of it; from
+ *      600px the page takes the height of the safe area and the bars fade in OVER it, so what is
+ *      asserted there is that the page is as large as the safe area allows and centred in it, that
+ *      the stage is the safe area (the arrows and the zoom's pan limits both rest on that), that
+ *      every control lying on the artwork carries its own backing, that a zoomed page can be
+ *      panned to each of its edges, and that once the bars fade nothing is left over the page --
+ *      to the eye or to a finger. That last one failed on ten devices in the first draft of the
+ *      change: the hint's shipped .hide is opacity alone, and an invisible hint swallowed the tap.
  *   I  the USMLE module, which is a separate document with its own <head>.
  *
  *   J  THE EQUIVALENCE, and it is the strongest check here. A 466px display with an 84px strip has
@@ -95,7 +104,8 @@
  *   K  zero page errors.
  *
  * WHAT THIS CANNOT SHOW. Whether WKWebView on an iPhone Duo reports the side strip through env()
- * at all, and what the numbers are. There is no iOS, no WebKit and no Duo simulator in a session.
+ * at all, and what the numbers are. (ANSWERED 2026-12-02 on the physician's simulator: it does, and
+ * the numbers are in the rows marked 'simulator' below.) There is no iOS, no WebKit and no Duo simulator in a session.
  * If it reports 0 while still drawing under the strip, this suite stays green and the app is
  * wrong; step 4 of the 1.1 section in native/MAC-RUNBOOK.md is the check -- rcSafeArea(), typed in
  * Safari's Web Inspector against the simulator in each of four postures -- and what to do if it
@@ -136,7 +146,19 @@ const PORT = 8981;
      the page there, not the 8pt the model predicted (see the title check in section H).
      New: closed and turned on its side, the status bar hides and the camera's band, about 87pt,
      is on the LEFT.
-   Rows still marked MODEL are mirror images and the first guess, kept as stress cases. */
+   Rows still marked MODEL are mirror images and the first guess, kept as stress cases.
+
+   LATER THE SAME DAY, TWO OF THOSE FIGURES WERE REFINED, and by a better instrument than the first.
+   Two more screenshots showed the gallery viewer with its bars faded, and the page in it is sized
+   by a formula this repo wrote -- (100vh - 132px - top - bottom - max(0, top - bottom - 4px)) / 1.5
+   -- so its measured width IS the insets, read through env() by the app itself:
+     open and upright, the page measured 437.2pt wide. top 84 / bottom 34 gives 436.7; the 79 above
+       gives 443.3. So the top inset there is 84 -- the same strip that is 84 wide when it runs down
+       the side, which is what one would expect of one strip on one piece of glass.
+     open as it unfolds, the page measured 333.8pt wide. bottom 34 gives 335.3; the 21 that was
+       carried over from a phone on its side gives 344. So the bottom inset is about 34 in BOTH
+       directions on the inner display.
+   Both rows are corrected below, and the mirror image with them. */
 /* [name, provenance, width, height, {top,right,bottom,left}] */
 const DEVICES = [
   ['iPhone 17 Pro Max, portrait',        'measured', 440, 956,  { top: 62, right: 0,  bottom: 34, left: 0 }],
@@ -146,9 +168,9 @@ const DEVICES = [
   ['iPad 11", landscape',                'typical',  1210, 834,  { top: 24, right: 0, bottom: 20, left: 0 }],
   ['iPhone Duo closed, strip right',     'simulator', 466, 678,  { top: 0,  right: 84, bottom: 34, left: 0 }],
   ['iPhone Duo closed, strip left',      'MODEL',     466, 678,  { top: 0,  right: 0,  bottom: 34, left: 84 }],
-  ['iPhone Duo open, portrait',          'simulator', 669, 951,  { top: 79, right: 0,  bottom: 34, left: 0 }],
-  ['iPhone Duo open, landscape, right',  'simulator', 951, 669,  { top: 0,  right: 84, bottom: 21, left: 0 }],
-  ['iPhone Duo open, landscape, left',   'MODEL',     951, 669,  { top: 0,  right: 0,  bottom: 21, left: 84 }],
+  ['iPhone Duo open, portrait',          'simulator', 669, 951,  { top: 84, right: 0,  bottom: 34, left: 0 }],
+  ['iPhone Duo open, landscape, right',  'simulator', 951, 669,  { top: 0,  right: 84, bottom: 34, left: 0 }],
+  ['iPhone Duo open, landscape, left',   'MODEL',     951, 669,  { top: 0,  right: 0,  bottom: 34, left: 84 }],
   ['iPhone Duo closed, on its side',     'simulator', 678, 466,  { top: 0,  right: 0,  bottom: 34, left: 87 }],
   ['iPhone Duo open, portrait, as first modelled', 'MODEL', 669, 951, { top: 54, right: 0, bottom: 21, left: 0 }],
   ['lopsided (no real device)',          'stress',   700, 800,  { top: 10, right: 90, bottom: 10, left: 30 }],
@@ -445,12 +467,89 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
          was inside the safe rectangle, so the check above passed, and it was found by rendering
          that posture for a mock-up. Run against a payload built before that date this fails on
          exactly one device, and names it. */
-      const clear = await page.evaluate(() => { const f = document.querySelector('#vframe');
-        const t = document.querySelector('#vtop .vt small') || document.querySelector('#vtop .vt');
-        if (!f || !t) return null; const fr = f.getBoundingClientRect(), tr = t.getBoundingClientRect();
-        return { gap: fr.top - tr.bottom, titleBottom: tr.bottom, pageTop: fr.top }; });
-      ok(!!clear && clear.gap >= 4, `${name}: H the viewer's title is clear of the page`,
-         clear ? `the title ends at ${Math.round(clear.titleBottom)}, the page starts at ${Math.round(clear.pageTop)}` : 'no title or no page');
+      /* THAT RULE IS FOR A PHONE. From 600px the viewer is arranged the other way round (2026-12-02,
+         asked for from the Duo simulator): the page takes the height of the safe area and the bars
+         fade in OVER it, each control on a backing of its own. So below 600 the title must clear
+         the page, and from 600 the checks are the ones further down. The tier's query reads the
+         VIEWPORT, so this does too. */
+      const BIG = W >= 600;
+      if (!BIG) {
+        const clear = await page.evaluate(() => { const f = document.querySelector('#vframe');
+          const t = document.querySelector('#vtop .vt small') || document.querySelector('#vtop .vt');
+          if (!f || !t) return null; const fr = f.getBoundingClientRect(), tr = t.getBoundingClientRect();
+          return { gap: fr.top - tr.bottom, titleBottom: tr.bottom, pageTop: fr.top }; });
+        ok(!!clear && clear.gap >= 4, `${name}: H the viewer's title is clear of the page`,
+           clear ? `the title ends at ${Math.round(clear.titleBottom)}, the page starts at ${Math.round(clear.pageTop)}` : 'no title or no page');
+      } else {
+        const g = await page.evaluate(() => {
+          const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x0: b.left, x1: b.right, y0: b.top, y1: b.bottom, w: b.width, h: b.height }; };
+          const alpha = s => { const e = document.querySelector(s); if (!e) return 0; const m = getComputedStyle(e).backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(',').map(parseFloat); return p.length > 3 ? p[3] : 1; };
+          return { page: r('#vframe'), stage: r('#stage'), pill: r('#vtop .vt'), panel: r('#vbot'), hint: r('#zhint'), arrL: r('#arrL'), arrR: r('#arrR'),
+                   a: { pill: alpha('#vtop .vt'), panel: alpha('#vbot'), hint: alpha('#zhint') } }; });
+        const p = g.page, sw = safe.x1 - safe.x0, sh = safe.y1 - safe.y0;
+        /* 1. THE PAGE IS AS LARGE AS THE SAFE AREA ALLOWS: 8px off its top and bottom, or -- where the
+              window is narrow for its height -- at the 94% width the rule caps it at. Against a
+              payload built before 2026-12-02 this fails on every device from 600px, each one named
+              with the size it had: that is the calibration. */
+        const byHeight = !!p && Math.abs(p.y0 - (safe.y0 + 8)) <= 1 && Math.abs(p.y1 - (safe.y1 - 8)) <= 1;
+        const byWidth = !!p && (p.w >= 0.94 * sw - 1 || p.w >= 1023);
+        ok(byHeight || byWidth, `${name}: H the page takes the height of the safe area`,
+           p ? `${Math.round(p.w)} x ${Math.round(p.h)}pt in a safe area of ${Math.round(sw)} x ${Math.round(sh)}; it runs ${Math.round(p.y0)}..${Math.round(p.y1)}, the safe area ${safe.y0}..${safe.y1}` : 'no page');
+        ok(!!p && Math.abs((p.y0 - safe.y0) - (safe.y1 - p.y1)) <= 1 && Math.abs((p.x0 - safe.x0) - (safe.x1 - p.x1)) <= 1,
+           `${name}: H ...and it is centred in the safe rectangle, both ways`,
+           p ? `left ${Math.round(p.x0 - safe.x0)} right ${Math.round(safe.x1 - p.x1)} top ${Math.round(p.y0 - safe.y0)} bottom ${Math.round(safe.y1 - p.y1)}` : '');
+        /* 2. The stage IS the safe area, top to bottom. Everything that follows rests on it: the
+              arrows sit at 50% of the stage, and the zoom clamps its panning to the stage. */
+        ok(!!g.stage && Math.abs(g.stage.y0 - safe.y0) <= 0.75 && Math.abs(g.stage.y1 - safe.y1) <= 0.75,
+           `${name}: H the stage is the safe area, top to bottom`, g.stage ? `${Math.round(g.stage.y0)}..${Math.round(g.stage.y1)} against ${safe.y0}..${safe.y1}` : 'no stage');
+        ok(!!g.arrL && !!g.arrR && !!p && Math.abs((g.arrL.y0 + g.arrL.y1) / 2 - (p.y0 + p.y1) / 2) <= 1 && Math.abs((g.arrR.y0 + g.arrR.y1) / 2 - (p.y0 + p.y1) / 2) <= 1,
+           `${name}: H the two arrows are level with the middle of the page`);
+        /* 3. What sits on the artwork has to be readable on it. The shipped bars are a gradient
+              that is nearly clear at the level of their own text; over a black screen that is fine
+              and over a page it is white type on white type. */
+        ok(g.a.pill >= 0.8 && g.a.panel >= 0.8 && g.a.hint >= 0.8, `${name}: H the title, the thumbnails and the hint each carry their own backing`,
+           `alpha ${g.a.pill} / ${g.a.panel} / ${g.a.hint}`);
+        ok(!!g.hint && !!g.panel && g.hint.y1 <= g.panel.y0 - 4 && g.hint.y0 >= (g.pill ? g.pill.y1 : 0) + 4,
+           `${name}: H the hint touches neither the thumbnails below it nor the title above`,
+           g.hint && g.panel ? `the hint ends at ${Math.round(g.hint.y1)}, the thumbnails start at ${Math.round(g.panel.y0)}` : 'missing');
+        ok(!!g.panel && Math.abs((g.panel.x0 - safe.x0) - (safe.x1 - g.panel.x1)) <= 1 && g.panel.x0 >= safe.x0 + 7 && g.panel.x1 <= safe.x1 - 7,
+           `${name}: H the thumbnails are one panel, centred, inside the safe rectangle`,
+           g.panel ? `${Math.round(g.panel.x0)}..${Math.round(g.panel.x1)} of ${safe.x0}..${safe.x1}` : 'no panel');
+        /* 4. ZOOMED, NO EDGE OF THE PAGE IS OUT OF REACH. The app clamps panning to the stage and
+              assumes the page is centred in it. Moving the page with an offset instead of resizing
+              the stage would leave a strip of a zoomed page that cannot be brought into view. */
+        const z = await page.evaluate(() => {
+          const f = document.getElementById('vframe'), st = document.getElementById('stage').getBoundingClientRect(), o = {};
+          const was = f.style.transition; f.style.transition = 'none';
+          gzoom = 2.5;
+          for (const [k, x, y] of [['top', 0, 1e6], ['bottom', 0, -1e6], ['left', 1e6, 0], ['right', -1e6, 0]]) {
+            gpx = x; gpy = y; gClamp(); gApply(); const b = f.getBoundingClientRect();
+            /* Where the zoomed page is still narrower than the stage there is nothing to pan, and
+               the right answer is "centred", not "at the edge": a phone on its side at 2.5x. */
+            const want = (k === 'top' || k === 'bottom') ? Math.max(0, (st.height - b.height) / 2) : Math.max(0, (st.width - b.width) / 2);
+            const got = k === 'top' ? b.top - st.top : k === 'bottom' ? st.bottom - b.bottom : k === 'left' ? b.left - st.left : st.right - b.right;
+            o[k] = Math.round((got - want) * 10) / 10;
+          }
+          gzoom = 1; gpx = 0; gpy = 0; gApply(); void f.offsetWidth; f.style.transition = was; return o; });
+        ok(['top', 'bottom', 'left', 'right'].every(k => Math.abs(z[k]) <= 1), `${name}: H zoomed, every edge of the page can be brought to the edge of the stage`, JSON.stringify(z));
+        /* 5. ONCE THE BARS FADE, THE PAGE IS BARE -- to the eye and to a finger. The hint fades with
+              opacity alone in the shipped stylesheet, which never mattered while it sat below the
+              page; over the page an invisible hint would still swallow the tap that lands on it. */
+        await page.waitForFunction(() => { const t = document.getElementById('vtop'); return !!t && t.classList.contains('hide'); }, null, { timeout: 6000 }).catch(() => {});
+        await page.waitForTimeout(450);
+        const bare = await page.evaluate(() => {
+          const f = document.getElementById('vframe').getBoundingClientRect(), o = {};
+          const at = (x, y) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest('#vframe')); };
+          o.grid = [[.5, .02], [.5, .98], [.04, .5], [.96, .5], [.5, .5], [.05, .03], [.95, .03], [.05, .97], [.95, .97]].every(([fx, fy]) => at(f.left + f.width * fx, f.top + f.height * fy));
+          for (const [k, s] of [['title', '#vtop .vt'], ['thumbnails', '#vbot'], ['hint', '#zhint']]) {
+            const e = document.querySelector(s); if (!e) { o[k] = false; continue; }
+            const b = e.getBoundingClientRect(), x = (b.left + b.right) / 2, y = (b.top + b.bottom) / 2;
+            /* only where that control was over the page in the first place */
+            o[k] = (x < f.left || x > f.right || y < f.top || y > f.bottom) ? true : at(x, y);
+          }
+          return o; });
+        ok(bare.grid && bare.title && bare.thumbnails && bare.hint, `${name}: H once the bars fade, nothing is left on top of the page`, JSON.stringify(bare));
+      }
       /* and the backdrop still reaches every edge: a viewer that merely shrank shows the page behind it */
       const edges = await page.evaluate(() => [[2, innerHeight / 2], [innerWidth - 3, innerHeight / 2]].map(([x, y]) => {
         const e = document.elementFromPoint(x, y); return !!(e && e.closest('#viewer')); }));

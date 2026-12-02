@@ -421,6 +421,15 @@ phone. Deferred deliberately; does not affect review or a US release.
 > 19 / 0 / 0, 826.3 MB (866,392,230 bytes in 2,456 files); `verify_safe_area.js` 1,340 checks,
 > 0 failed. The Mac steps have **eight** greps now, expecting 1, 2, 0, 5, 2, 1, 1, 1.
 >
+> **Rebuilt again that afternoon, after the first run on the iPhone Duo simulator** (it compiled and
+> ran first time; nothing sat under the strip). The physician asked for a larger full-screen
+> illustration, so from 600px wide the page now takes the height of the screen and the bars fade
+> in over it: 545 points wide instead of 437 with the Duo open and upright, 413 instead of 335 as
+> it unfolds. Phones and the closed Duo are unchanged. `preflight.sh ios` 19 / 0 / 0, 826.3 MB
+> (866,395,062 bytes in 2,456 files); `verify_safe_area.js` 1,654 checks, 0 failed. The Mac steps
+> check **nine** numbers now, expecting **1, 2, 0, 6, 2, 1, 1, 1, 1**. Seen in Chromium only until
+> the physician rebuilds.
+>
 > ---
 >
 > ## ~~1.0.1 IS PREPARED AND WAITING ON THE MAC — 2026-09-16~~ (superseded by 1.1, kept as written)

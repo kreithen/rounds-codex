@@ -218,6 +218,17 @@ const EXPECT = [
   ['#rc-gate pads 22px',      /#rc-gate\{position:fixed;inset:0;[^}]*padding:22px;/],
   ['.rc-gate-card is 88vh',   /\.rc-gate-card\{[^}]*max-height:88vh;/],
   ['NCLEX overlay is fixed',  /#nclex-root\.nx-open \{\s*display:block;position:fixed;inset:0;|#nclex-root\.nx-open\{[^}]*position:fixed;inset:0;/],
+  /* Added 2026-12-02 with the large-window viewer. The tier restyles the viewer's bars as floating
+     pieces and places the hint by the HEIGHT of the thumbnail panel, so every shipped value that
+     arithmetic rests on is asserted: a 52px thumbnail makes the strip 80px; .vbot.hide animates
+     `transform`, which is why the panel is centred with auto margins and not translateX. */
+  ['.vstage fills and centres', /\.vstage\{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;/],
+  ['.vtop .vt is the flexible middle', /\.vtop \.vt\{flex:1;text-align:center;/],
+  ['.tb-btn is 50px',         /\.tb-btn\{width:50px;height:50px;/],
+  ['.vth is 52px wide',       /\.vth\{flex:none;width:52px;[^}]*border:2px solid transparent;/],
+  ['.vstrip pads 2px',        /\.vstrip\{display:flex;gap:8px;overflow-x:auto;[^}]*padding:2px;\}/],
+  ['.vdots is 6px + 10px',    /\.vdots\{display:flex;gap:6px;justify-content:center;margin-bottom:10px;\}\.vdots i\{width:6px;height:6px;/],
+  ['.vbot.hide uses transform', /\.vbot\.hide\{opacity:0;transform:translateY\(12px\);pointer-events:none;\}/],
   ['Level 2 rail: left 16px', /@media \(min-width:1180px\)\{\s*body\{padding-left:200px;\}\s*\.nav\{\s*left:16px;right:auto;top:50%;bottom:auto;/],
   ['Level 2 list pane sticks',/\.app\[data-pane="two"\] > #screen\{\s*grid-column:1;grid-row:1;min-width:0;[\s\S]{0,1500}?position:sticky;top:0;\s*max-height:100vh;/],
 ];
@@ -343,6 +354,36 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
    an iPhone held upright (limited by width) and an iPad (24 over 20) are exactly as they were. */
 .vslide{width:min(94%,calc((100vh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - max(0px, env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px))/1.5),1024px);width:min(94%,calc((100svh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - max(0px, env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px))/1.5),1024px);}
 .zhint{bottom:calc(96px + env(safe-area-inset-bottom));}
+/* THE VIEWER IN A WINDOW WIDER THAN A PHONE, 600px AND UP (2026-12-02). Asked for from the iPhone
+   Duo simulator: the full-screen page floated in the middle of a black screen, 437pt wide with the
+   phone open and upright and 335pt as it unfolds. It was already as large as it can be with
+   nothing on top of it -- 132px stay free for the two bars, plus the insets, whether or not the
+   bars are showing, and they fade 2.8s after every touch. So a larger page means the bars sit OVER
+   it while they show. From 600px the page takes the height of the safe area (545pt and 413pt
+   there, about a quarter larger each way) and the controls become floating pieces, each with a
+   backing of its own. Below 600px none of this applies: an upright phone is limited by its WIDTH
+   and would gain nothing.
+   PADDING, top and bottom, is right here although the sides take borders. The bars are absolute
+   and add their own insets, so padding moves only the stage -- which is the point: the stage
+   becomes the safe area exactly, the page is centred in it, the arrows are centred on the page,
+   and the zoom's pan limits (gClamp reads the stage) stay symmetrical, so no edge of a zoomed
+   page is out of reach. The max() term in the rule above is not needed here and is not repeated.
+   .vbot is centred with auto margins, NOT translateX: .vbot.hide animates transform.
+   126px for the hint is the panel (6 + dots 6 + 8 + strip 80 + 6, and 2 of border) plus its 8px
+   offset and a 10px gap. scripts/add_safe_area.js asserts the 52px thumbnail that makes the strip
+   80px, and verify_safe_area.js measures that hint and panel do not touch.
+   THE HINT TAKES NO TAPS. Its shipped .hide is opacity alone, which never mattered while it sat
+   below the page; over the page an invisible hint swallowed the swipe or double-tap that landed on
+   it. It is a caption and has never had anything to press. */
+@media (min-width:600px){
+  .viewer{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);}
+  .vslide{width:min(94%,calc((100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))/1.5),1024px);width:min(94%,calc((100svh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))/1.5),1024px);}
+  .vtop{background:none;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;}
+  .vtop .vt{flex:0 1 auto;min-width:0;margin:0 auto;padding:7px 18px;border-radius:14px;border:1px solid var(--line-2);background:rgba(6,10,20,.9);}
+  .vbot{left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 16px);bottom:calc(8px + env(safe-area-inset-bottom));padding:6px;border-radius:16px;border:1px solid var(--line-2);background:rgba(6,10,20,.94);}
+  .vdots{margin-bottom:8px;}
+  .zhint{bottom:calc(126px + env(safe-area-inset-bottom));background:rgba(6,10,20,.9);pointer-events:none;}
+}
 /* NCLEX scrolls inside itself and has no pinned children, so padding is enough. The selector
    carries the id because the engine's own stylesheet is injected LATER than this block. */
 #nclex-root.nx-open{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}

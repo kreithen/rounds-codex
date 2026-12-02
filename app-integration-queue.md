@@ -2036,6 +2036,41 @@ compiled** — the first open in Xcode fetches the 8.5.1 package. Exposure in th
 (no user-supplied or remote links are rendered, no account on iOS). **Open copy decision for the
 physician:** whether What's New for 1.1 says so in a sentence.
 
+**2026-12-02, during Mac step 4 — IT RAN, and the full-screen illustration was made larger.**
+The physician ran 1.1 on the iPhone Duo simulator (Xcode 27.2, iOS 27.2) and sent nine pictures.
+The project compiled first time with the App plugin and the 8.5.1 runtime. WKWebView reports the
+side strip through `env()`: nothing sat under it in any position. The phone unfolds to landscape and
+the rail came on; the quiz measured 174 | 174; the app followed all four turns with the phone open;
+closed, the audio bar dropped stop and expand as designed. Insets, measured (see CLAUDE.md for how):
+the strip is **84** whichever way it runs, the bottom is **34** in both directions on the inner
+display — the first guesses were 54 and 21. `verify_safe_area.js` carries the measured rows.
+
+Then the physician asked, from the simulator: *"Can we make the individual gallery page larger to
+fill more of the screen?"* The page was already the largest that leaves nothing on top of it (132px
+kept free for the two bars plus the insets, though the bars fade after 2.8s), so larger means the
+bars sit over the page while they show. `scripts/add_safe_area.js`, payload only, **from 600px
+wide**: `.viewer` is padded by the top and bottom insets so the stage is the safe area; the page
+takes its height; the title is a pill, the dots and thumbnails one centred panel, the hint above it
+and deaf to taps. Open Duo upright **437 → 545pt** wide, unfolded **335 → 413pt**; iPad 13"
+landscape 565 → 643; a phone on its side 191 → 269. Under 600px — every upright phone, and the Duo
+closed — nothing changes: seven such windows compared element by element in three states,
+0 differences, with two wide windows as the control (52 of 52 elements differ).
+`verify_safe_area.js` **1,654 passed, 0 failed**; the same suite against the morning's payload
+fails **68** times, all of them the new viewer checks on the ten devices from 600px. The first draft
+failed one of those checks on all ten: the faded hint still swallowed a tap. Real touch over CDP at
+four sizes, 15 gestures each: all pass. `preflight.sh ios` **19 / 0 / 0**, 826.3 MB (866,395,062
+bytes in 2,456 files). The iOS steps' check is **nine numbers now, `1 2 0 6 2 1 1 1 1`** — the
+fourth went 5 → 6 and the ninth is new; the morning's payload prints `1 2 0 5 2 1 1 1 0`.
+**The web tree is untouched, so nothing was deployed and the website's viewer is as it was.**
+**Seen only in Chromium so far**: the physician's rebuild is the proof on WebKit, and the way back
+is one revert of this commit and a rebuild. **`preflight.sh android`: see the line that follows
+this entry** — it is the same chain and gets the same viewer at its next build.
+
+**Pre-existing and NOT fixed, found while reading the viewer:** on a phone the zoom hint sits on
+the row of dots and the dots paint over its words (`.zhint{bottom:96px}` against dots at about
+104–110px from the bottom). Web tree, every device, since the viewer shipped. Cosmetic, and it
+needs a deploy, so it is the physician's call and not part of 1.1.
+
 **Android 1.1 (version code 2) is prepared, not built:** `native/MAC-BUILD-ANDROID.md` has the
 ordered steps at its top. It delivers to Play what the web and the chain already have — the review
 button, the tablet sidebar, the layout tiers — plus the links.
@@ -2057,6 +2092,10 @@ the Play build that is live today settles it: `adb shell pm get-app-links com.ro
 Asked and answered ("Not for 1.1"). On the opened iPhone Duo (about 951 × 669) the full-screen
 viewer shows one illustration about 344 points wide — a little over a third of the display —
 because a 2:3 page cannot be larger in a short, wide window. Two pages side by side, like an open
-book, would fill it. Not built: the viewer's swipe, zoom and cross-gallery chaining code has been
+book, would fill it.
+*(2026-12-02: "cannot be larger" was true only of a page with nothing over it. The page is 413
+points wide there now, as tall as the display allows, with the bars fading in over it — see the
+entry above. That makes the open-book idea fit better, not worse: two pages of 413 are 826 of the
+867 points there are. Still deferred, for the reason that follows.)* Not built: the viewer's swipe, zoom and cross-gallery chaining code has been
 the source of three shipped bugs, and it is not something to change days before an archive.
 For the version after 1.1, if wanted: Duo-shaped windows only, the same box as the side rail.

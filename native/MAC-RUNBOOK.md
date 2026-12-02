@@ -35,6 +35,7 @@ a pasted block leaves its last line un-run.
 |---|---|
 | **iPhone Duo** | Built with Xcode 27.1, the app gets the whole of both displays and keeps clear of the strip down the side where the clock and camera sit. Unfolded it lays out for the width it is given instead of showing a phone column, and as it unfolds the tab bar moves to a rail down the side so the height goes to content. |
 | **iPad** | First build to carry the sidebar and the two panes (web v146/v147), and the full-size gallery viewer (v149). Held sideways, a quiz and a gallery sit in the middle of the screen (v153) — on the web they sat 100 points to the right from September until 2026-12-01. |
+| **Full-screen illustration** | On the open Duo and on iPad the page takes the height of the screen: 545 points wide instead of 437 with the Duo open and upright, 413 instead of 335 as it unfolds. The title, the hint and the row of small pictures now sit **over** the page for about three seconds after each touch and then fade. Phones, and the Duo closed, are exactly as they were. Asked for from the simulator on 2026-12-02, the day of the build. App builds only: the website's viewer is unchanged. |
 | **"Leave us a review"** | Opens the App Store on the review sheet. In 1.0 it shows a message saying the app is not in the store yet. |
 | **Shared links** | Open in the app, **on the page the link names**. In 1.0 they open Safari: the project claimed the wrong host. And nothing told the app which page — see "Shared links: the half that was missing" below. |
 | **Status bar** | White clock and icons on the dark app in every appearance. In 1.0 they are dark on dark when the phone is in light mode. |
@@ -190,7 +191,7 @@ Expect `PAYLOAD : 826.3 MB`. Measured here on 2026-12-02 from the live v153 tree
 bytes in 2,456 files, which is 826.256 — near enough to a rounding edge that `826.2` would not
 worry me either. Anything further off than that is not right: stop and send me the six lines.
 
-Then eight greps. **Run them — build 2 of 1.0 went to App Store Connect without the safe-area fix
+Then nine greps. **Run them — build 2 of 1.0 went to App Store Connect without the safe-area fix
 because the Mac's clone had not been pulled, and every command had looked like it worked.**
 
 ```sh
@@ -217,8 +218,17 @@ grep -c 'id="rc-native-links"' /tmp/rc-payload/index.html
 ```sh
 grep -c "max(0px, env(safe-area-inset-top)" /tmp/rc-payload/index.html
 ```
+```sh
+grep -c -F ".viewer{padding-top:env(safe-area-inset-top)" /tmp/rc-payload/index.html
+```
 
-Expect **1, 2, 0, 5, 2, 1, 1, 1**. A `0` on the first means the build repo is not on the branch above;
+Or all nine at once, as one line that prints nine numbers:
+
+```sh
+for p in 'id="rc-safe-area-js"' 'RC_REVIEW_URL_IOS' 'reaches the App Store' '@media (min-width:600px)' 'max-height:720px' 'id="rc-l2-immersive"' 'id="rc-native-links"' 'max(0px, env(safe-area-inset-top)' '.viewer{padding-top:env(safe-area-inset-top)'; do printf '%s ' "$(grep -c -F "$p" /tmp/rc-payload/index.html)"; done; echo
+```
+
+Expect **1, 2, 0, 6, 2, 1, 1, 1, 1**. A `0` on the first means the build repo is not on the branch above;
 a `0` on the second, or anything but `0` on the third, means the web clone is not at v151; the
 fifth is the side rail — `2` means both halves are there (the website's rule and the app build's
 restatement of it with the insets), `1` means the build repo is behind, `0` means the web clone is;
@@ -228,6 +238,12 @@ repo is behind. The eighth was added on 2026-12-02, the day of the build: it is 
 full-screen illustration, whose title sat on the top edge of the page when the Duo is open and
 held upright. `0` means the build repo was pulled before that fix — `git pull` in `~/rounds-codex`
 and build the payload again.
+
+**The fourth was 5 until the afternoon of 2026-12-02 and is 6 now, and the ninth is new.** Both are
+the larger full-screen illustration, asked for from the simulator that day: it is one more
+`(min-width:600px)` rule, written by the build repo, so `1 2 0 5 2 1 1 1 0` means exactly one thing —
+`~/rounds-codex` was built before that change. `git pull` there and build the payload again. (The
+payload built that morning printed `1 2 0 5 2 1 1 1` and was right for its hour.)
 
 ## 3. Into the project
 
@@ -326,6 +342,22 @@ measurements of this device anyone on this project will have:
 
 (Run `rcSafeArea()` again after each change — it reads the page as it is at that moment.)
 
+**MEASURED 2026-12-02, from the simulator (Xcode 27.2, iOS 27.2), and what follows was right.**
+The app compiled and ran first time. The strip IS reported to the page: nothing sat under it in any
+of five positions. Read off the pictures, and off the size of the viewer's page, which is the
+insets passed through a known formula:
+
+| position | window | insets |
+|---|---|---|
+| closed, upright | 466 × 678 | right 84, bottom 34 |
+| open, as it unfolds (it unfolds to **landscape**) | 951 × 669 | right 84, bottom 34 — the rail switched on |
+| open, turned upright | 669 × 951 | top 84, bottom 34 |
+| closed, turned on its side | 678 × 466 | the camera's band, about 87, on the left; status bar hidden |
+
+The first guess had the top inset at 54 and the bottom at 21. The app adapts to whatever is
+reported, so nothing depended on those; the test suite carries the measured rows now.
+`rcSafeArea()` has still never been typed, so these are good to a point or two, not exact.
+
 **What you should see.** Closed: `right` (or `left`) is a number around 80, `usable` is the viewport
 minus it, `rulesShifted` equals `rulesFound`. Open, held so it is taller than wide: `left` and
 `right` are 0 and `rulesShifted` is 0.
@@ -350,6 +382,14 @@ minus it, `rulesShifted` equals `rulesFound`. Open, held so it is taller than wi
   across. If one of them is pushed to the right with an empty band down the left, that is the
   fault; tell me which.
 - **Open, held upright:** the ordinary tab bar along the bottom, three cards across.
+- **Open, either way round, with an illustration filling the screen:** the page runs from just
+  under the strip (or the top of the screen) to just above the home bar. For about three seconds
+  after you open it, swipe or tap, three things sit **over** the page — the title in a dark pill at
+  the top, the zoom hint, and the row of small pictures in one dark panel at the bottom — and then
+  they fade and leave the page bare. That is the design, as of 2026-12-02: the page was already as
+  large as it could be with nothing over it. With the phone **closed** the viewer is as it always
+  was, title above the page. If the page is still small and floating in black when open, the
+  payload is older than that afternoon: step 2's ninth number will be `0`.
 - **If the tab bar stays at the bottom when it unfolds**, the open display is not the shape I
   modelled. The rail switches on for a window 900–1023 points wide and 500–720 tall; `rcSafeArea()`
   gives the width, and `innerHeight` typed in the same console gives the height. Send me both —
