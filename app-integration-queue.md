@@ -2005,6 +2005,22 @@ existed since September and was never in the preflight at all. And both sets of 
 as written against the final payloads: the seven greps in the iOS steps and the four in the Android
 ones return what the steps say.
 
+**2026-12-02, an hour before the build — one more fix in the chain, and a picture found it.** The
+physician asked for mock-ups before starting the Mac steps. Rendering the finished payload at the
+Duo's three window shapes showed the full-screen illustration's title sitting 8px over the top of
+the page when the phone is open and upright (the model's insets there are 54 over 21). The page is
+centred in the whole screen while its title hangs from the top inset alone, so the room between
+them is `8px + (bottom − top)/2`. `add_safe_area.js`: the `.vslide` height term also subtracts
+`max(0px, top − bottom − 4px)` — zero on every device already shipped. `verify_safe_area.js` gained
+"the viewer's title is clear of the page": against the 12-01 payload **1,338 pass and exactly that
+one check fails, naming the device**; against the rebuilt payload **1,340 pass, 0 fail**, and the
+viewer's page measures the same to the pixel on the other ten devices (414 / 191 / 689 / 565 / 439 /
+350 / 350 / 344 / 344 / 432 wide; the upright Duo goes 496 → 477). `preflight.sh ios` **19 / 0 / 0**,
+826.3 MB (866,392,230 bytes in 2,456 files). The iOS steps' greps are **eight** now and the eighth
+is this fix: 1 on the rebuilt payload, 0 on yesterday's. The web tree is untouched, so nothing was
+deployed. **`preflight.sh android` was not re-run today** — same chain, one CSS rule; run it before
+the Android build.
+
 **Android 1.1 (version code 2) is prepared, not built:** `native/MAC-BUILD-ANDROID.md` has the
 ordered steps at its top. It delivers to Play what the web and the chain already have — the review
 button, the tablet sidebar, the layout tiers — plus the links.

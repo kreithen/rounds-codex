@@ -1420,7 +1420,7 @@ in the payload chain only, and the last also needs a plugin in the native projec
    `native/MAC-BUILD-ANDROID.md`, top section — and that file's asset-pack copy loop had said
    `rc-*` since the modules were renamed `rc_*`: with a hyphen it matches nothing, silently.
 
-**Four traps from the safe-area work, each of which cost a wrong first answer:**
+**Five traps from the safe-area work, each of which cost a wrong first answer:**
 
 - **"This block is appended last, so it wins" is true of every LATER BREAKPOINT too, and of nothing
   in the BODY.** The block's unscoped `.nav{bottom:…}` out-ranked Level 2's `bottom:auto` at 1180,
@@ -1447,6 +1447,17 @@ in the payload chain only, and the last also needs a plugin in the native projec
 - **`position:fixed` boxes get nothing from `<body>`.** Five carry content (tab bar, toast, viewer,
   NCLEX, disclaimer). The viewer takes **borders, not padding** — its bars are `position:absolute`
   and lay out against the padding box, the same trap already recorded for `.vtop`.
+- **"Inside the safe area" is not "not on top of each other" (2026-12-02).** With the Duo open and
+  upright the viewer's title sat ON the page, 8px over the artwork. The page is centred in the
+  WHOLE screen while its title hangs from the TOP inset alone, so the room between them is
+  `8px + (bottom − top)/2`, and the model's 54 over 21 makes that negative. Every leaf was inside
+  the safe rectangle, so check H passed; **it was found by rendering that posture for mock-ups the
+  physician asked for an hour before the build, not by any assertion** — the second time on this
+  device that a picture caught what 1,300 checks did not. `.vslide` now also subtracts
+  `max(0px, top − bottom − 4px)`: zero on everything already shipped (an upright iPhone is limited
+  by width; an iPad is 24 over 20), 6px of room where it bites. `verify_safe_area.js` asserts the
+  gap and fails on exactly that one device against the 12-01 payload. The runbook's greps are
+  eight now, and the eighth is this.
 
 **`rcSafeArea()`** is in every payload: type it in Safari's Web Inspector (or `chrome://inspect`)
 and it prints the four insets the page was really given, the usable width and how many rules it

@@ -416,6 +416,11 @@ phone. Deferred deliberately; does not affect review or a US release.
 > 741.9 MB in eleven packs. (Earlier the same day: v152, 16 / 0 / 0 and 1,203 checks — the guards
 > grew with the work.)
 >
+> **Rebuilt 2026-12-02 with one more fix in the chain** (the full-screen illustration's title sat on
+> the page when the Duo is open and upright; found by rendering mock-ups): `preflight.sh ios`
+> 19 / 0 / 0, 826.3 MB (866,392,230 bytes in 2,456 files); `verify_safe_area.js` 1,340 checks,
+> 0 failed. The Mac steps have **eight** greps now, expecting 1, 2, 0, 5, 2, 1, 1, 1.
+>
 > ---
 >
 > ## ~~1.0.1 IS PREPARED AND WAITING ON THE MAC — 2026-09-16~~ (superseded by 1.1, kept as written)

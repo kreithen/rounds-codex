@@ -334,8 +334,14 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
    in the strip still lands on the viewer rather than on the page behind it. */
 .viewer{border-left:env(safe-area-inset-left) solid #02040a;border-right:env(safe-area-inset-right) solid #02040a;}
 /* The page is sized to leave 132px for the two bars. The bars grow by the top and bottom insets,
-   so the allowance does too. Both forms, vh then svh, exactly as the shipped rule carries them. */
-.vslide{width:min(94%,calc((100vh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom))/1.5),1024px);width:min(94%,calc((100svh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom))/1.5),1024px);}
+   so the allowance does too. Both forms, vh then svh, exactly as the shipped rule carries them.
+   THE LAST TERM (2026-12-02). The page is centred in the WHOLE screen while its title hangs from
+   the TOP inset alone, so the room between them is 8px + (bottom - top)/2 -- and where the top
+   inset is much the larger the title sat ON the artwork: 8px over it on the upright iPhone Duo as
+   modelled (54 over 21). Shrinking the page by the excess keeps 6px there. The term is ZERO unless
+   top exceeds bottom by more than 4px, and it only binds where the page is limited by HEIGHT, so
+   an iPhone held upright (limited by width) and an iPad (24 over 20) are exactly as they were. */
+.vslide{width:min(94%,calc((100vh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - max(0px, env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px))/1.5),1024px);width:min(94%,calc((100svh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - max(0px, env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px))/1.5),1024px);}
 .zhint{bottom:calc(96px + env(safe-area-inset-bottom));}
 /* NCLEX scrolls inside itself and has no pinned children, so padding is enough. The selector
    carries the id because the engine's own stylesheet is injected LATER than this block. */

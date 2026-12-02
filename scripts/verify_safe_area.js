@@ -423,6 +423,19 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
       const fit = await page.evaluate(() => { const q = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
         const f = q('#vframe'), t = q('#vtop'), b = q('#vdots'); return f && t && b ? { top: f.top, bottom: f.bottom, barBottom: t.bottom, dotsTop: b.top, w: f.width } : null; });
       ok(!!fit && fit.w > 120, `${name}: H the viewer still shows a usable page`, fit ? `${Math.round(fit.w)}px wide` : 'no frame');
+      /* ...and its TITLE must not sit on the page. The page is centred in the whole screen while the
+         title hangs from the top inset alone, so the room between them is 8px + (bottom - top)/2:
+         a top inset much larger than the bottom one walks the title down onto the artwork. On the
+         upright Duo as modelled (54 over 21) it was 8px ON the page until 2026-12-02 -- every leaf
+         was inside the safe rectangle, so the check above passed, and it was found by rendering
+         that posture for a mock-up. Run against a payload built before that date this fails on
+         exactly one device, and names it. */
+      const clear = await page.evaluate(() => { const f = document.querySelector('#vframe');
+        const t = document.querySelector('#vtop .vt small') || document.querySelector('#vtop .vt');
+        if (!f || !t) return null; const fr = f.getBoundingClientRect(), tr = t.getBoundingClientRect();
+        return { gap: fr.top - tr.bottom, titleBottom: tr.bottom, pageTop: fr.top }; });
+      ok(!!clear && clear.gap >= 4, `${name}: H the viewer's title is clear of the page`,
+         clear ? `the title ends at ${Math.round(clear.titleBottom)}, the page starts at ${Math.round(clear.pageTop)}` : 'no title or no page');
       /* and the backdrop still reaches every edge: a viewer that merely shrank shows the page behind it */
       const edges = await page.evaluate(() => [[2, innerHeight / 2], [innerWidth - 3, innerHeight / 2]].map(([x, y]) => {
         const e = document.elementFromPoint(x, y); return !!(e && e.closest('#viewer')); }));

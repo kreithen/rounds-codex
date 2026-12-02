@@ -172,11 +172,11 @@ node scripts/build_native_payload.js ../rounds-codex-app /tmp/rc-payload --platf
 tail -6 /tmp/build.log
 ```
 
-Expect `PAYLOAD : 826.3 MB`. Measured here on 2026-12-01 from the live v153 tree: 866,391,517
-bytes in 2,456 files, which is 826.255 — near enough to a rounding edge that `826.2` would not
+Expect `PAYLOAD : 826.3 MB`. Measured here on 2026-12-02 from the live v153 tree: 866,392,230
+bytes in 2,456 files, which is 826.256 — near enough to a rounding edge that `826.2` would not
 worry me either. Anything further off than that is not right: stop and send me the six lines.
 
-Then seven greps. **Run them — build 2 of 1.0 went to App Store Connect without the safe-area fix
+Then eight greps. **Run them — build 2 of 1.0 went to App Store Connect without the safe-area fix
 because the Mac's clone had not been pulled, and every command had looked like it worked.**
 
 ```sh
@@ -200,14 +200,20 @@ grep -c 'id="rc-l2-immersive"' /tmp/rc-payload/index.html
 ```sh
 grep -c 'id="rc-native-links"' /tmp/rc-payload/index.html
 ```
+```sh
+grep -c "max(0px, env(safe-area-inset-top)" /tmp/rc-payload/index.html
+```
 
-Expect **1, 2, 0, 5, 2, 1, 1**. A `0` on the first means the build repo is not on the branch above;
+Expect **1, 2, 0, 5, 2, 1, 1, 1**. A `0` on the first means the build repo is not on the branch above;
 a `0` on the second, or anything but `0` on the third, means the web clone is not at v151; the
 fifth is the side rail — `2` means both halves are there (the website's rule and the app build's
 restatement of it with the insets), `1` means the build repo is behind, `0` means the web clone is;
 the sixth is the iPad centring (`0`: the web clone is older than v153); and the last is the link
 handler — **`0` there means a tapped link would open the app on the wrong page**, and the build
-repo is behind.
+repo is behind. The eighth was added on 2026-12-02, the day of the build: it is a fix to the
+full-screen illustration, whose title sat on the top edge of the page when the Duo is open and
+held upright. `0` means the build repo was pulled before that fix — `git pull` in `~/rounds-codex`
+and build the payload again.
 
 ## 3. Into the project
 
