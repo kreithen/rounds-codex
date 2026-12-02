@@ -124,6 +124,19 @@ const { seedAuth } = require(path.join(HERE, 'rc_test_auth.js'));
 
 const PORT = 8981;
 
+/* 2026-12-02: THE DUO ROWS MARKED 'simulator' ARE NO LONGER A MODEL. They were read off five
+   screenshots of the iPhone Duo simulator (Xcode 27.2, iOS 27.2) running this payload, by measuring
+   where the full-bleed NCLEX button, the tab bar and the header sit. That is good to about 2pt and
+   is not exact: rcSafeArea() typed into Web Inspector gives the exact figures, and those have not
+   been sent yet.
+     What the model had right: the 84pt strip on the trailing edge (measured 84.5 closed, 83 open),
+     the 466x678 and 951x669 windows, and that the phone unfolds to LANDSCAPE.
+     What it had wrong: the bottom inset is about 34 in portrait, not 21; and the open display held
+     upright has a top inset of about 79, not 54 -- so the viewer's title would have sat 14pt ON
+     the page there, not the 8pt the model predicted (see the title check in section H).
+     New: closed and turned on its side, the status bar hides and the camera's band, about 87pt,
+     is on the LEFT.
+   Rows still marked MODEL are mirror images and the first guess, kept as stress cases. */
 /* [name, provenance, width, height, {top,right,bottom,left}] */
 const DEVICES = [
   ['iPhone 17 Pro Max, portrait',        'measured', 440, 956,  { top: 62, right: 0,  bottom: 34, left: 0 }],
@@ -131,11 +144,13 @@ const DEVICES = [
   ['iPad 11", portrait',                 'typical',  834, 1210, { top: 24, right: 0,  bottom: 20, left: 0 }],
   ['iPad 13", landscape',                'typical',  1366, 1024, { top: 24, right: 0, bottom: 20, left: 0 }],
   ['iPad 11", landscape',                'typical',  1210, 834,  { top: 24, right: 0, bottom: 20, left: 0 }],
-  ['iPhone Duo closed, strip right',     'MODEL',    466, 678,  { top: 0,  right: 84, bottom: 21, left: 0 }],
-  ['iPhone Duo closed, strip left',      'MODEL',    466, 678,  { top: 0,  right: 0,  bottom: 21, left: 84 }],
-  ['iPhone Duo open, portrait',          'MODEL',    669, 951,  { top: 54, right: 0,  bottom: 21, left: 0 }],
-  ['iPhone Duo open, landscape, right',  'MODEL',    951, 669,  { top: 0,  right: 84, bottom: 21, left: 0 }],
-  ['iPhone Duo open, landscape, left',   'MODEL',    951, 669,  { top: 0,  right: 0,  bottom: 21, left: 84 }],
+  ['iPhone Duo closed, strip right',     'simulator', 466, 678,  { top: 0,  right: 84, bottom: 34, left: 0 }],
+  ['iPhone Duo closed, strip left',      'MODEL',     466, 678,  { top: 0,  right: 0,  bottom: 34, left: 84 }],
+  ['iPhone Duo open, portrait',          'simulator', 669, 951,  { top: 79, right: 0,  bottom: 34, left: 0 }],
+  ['iPhone Duo open, landscape, right',  'simulator', 951, 669,  { top: 0,  right: 84, bottom: 21, left: 0 }],
+  ['iPhone Duo open, landscape, left',   'MODEL',     951, 669,  { top: 0,  right: 0,  bottom: 21, left: 84 }],
+  ['iPhone Duo closed, on its side',     'simulator', 678, 466,  { top: 0,  right: 0,  bottom: 34, left: 87 }],
+  ['iPhone Duo open, portrait, as first modelled', 'MODEL', 669, 951, { top: 54, right: 0, bottom: 21, left: 0 }],
   ['lopsided (no real device)',          'stress',   700, 800,  { top: 10, right: 90, bottom: 10, left: 30 }],
 ];
 
