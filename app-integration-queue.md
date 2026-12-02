@@ -2063,8 +2063,22 @@ bytes in 2,456 files). The iOS steps' check is **nine numbers now, `1 2 0 6 2 1 
 fourth went 5 → 6 and the ninth is new; the morning's payload prints `1 2 0 5 2 1 1 1 0`.
 **The web tree is untouched, so nothing was deployed and the website's viewer is as it was.**
 **Seen only in Chromium so far**: the physician's rebuild is the proof on WebKit, and the way back
-is one revert of this commit and a rebuild. **`preflight.sh android`: see the line that follows
-this entry** — it is the same chain and gets the same viewer at its next build.
+is one revert of this commit and a rebuild. Android is the same chain and gets the same viewer
+at its next build.
+
+**`preflight.sh android`, run after the push, FAILED on the new guard — and the guard was wrong,
+not the app.** 18 passed, 1 failed: "safe areas", ten times, "the page takes the height of the safe
+area ... 545 x 20pt". An Android payload is the base module alone; its 1,153 media files are in the
+asset packs, so in that tree the viewer's page is an image with no file and a box 20pt tall. The
+check measured the page's top and bottom edges; it now makes the claim through the width the rule
+sets and measures the edges only where the artwork loaded. Re-run: **`preflight.sh android`
+19 / 0 / 0** (84.3 MB base, 741.9 MB in eleven packs), and on the iOS payload the suite is
+unchanged at **1,654 / 0**, twice, with **68** failures still against the morning's payload.
+Chasing a total that had read 1,653 once found a second, older fault: section E's "the end of the
+page clears the tab bar" skipped itself in silence when it found nothing 140ms after a scroll (the
+Library on a phone held sideways). It now looks twice and reports itself as NOT RUN if it still
+cannot. The patcher did not change in any of this, so **the payload the physician builds is the
+same bytes as before the correction**; the Mac's `~/rounds-codex` needs nothing from this commit.
 
 **Pre-existing and NOT fixed, found while reading the viewer:** on a phone the zoom hint sits on
 the row of dots and the dots paint over its words (`.zhint{bottom:96px}` against dots at about

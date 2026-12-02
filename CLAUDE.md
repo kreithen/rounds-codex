@@ -1495,6 +1495,26 @@ are in the payload chain only (4, 5 and 7), and item 5 also needs a plugin in th
      tree, every device, since the viewer shipped. Cosmetic; it needs a deploy.
    - The runbook's check is **nine numbers now: `1 2 0 6 2 1 1 1 1`** (the fourth went 5 → 6: the
      tier is one more `(min-width:600px)` rule).
+   - **I pushed the guard after running it on ONE platform, and it was wrong on the other.**
+     `preflight.sh ios` was 19 / 0 / 0, so it went out; `preflight.sh android`, run an hour later,
+     failed "safe areas" ten times — on a layout that was right. The check measured the page's top
+     and bottom edges, and **an Android payload is the base module alone: its 1,153 media files are
+     in the asset packs, and an `<img>` with no file behind it is a 20pt box.** It now makes the
+     claim through the WIDTH, which is what the rule sets (1.5 × width = safe height − 16), and
+     measures the edges only where the artwork loaded. **A check must not need the pictures to
+     judge the frame they hang in — and a change to a shared guard is not finished until BOTH
+     preflights have run.** The earlier viewer checks never noticed the missing artwork because
+     they only asked for a width over 120px.
+   - **The background task reported "exit code 0" for that failing run.** The command ended in
+     `; tail -8 log`, so the status was `tail`'s. The log's own last lines said `NOT READY` and
+     `preflight android exit 1`. Read the verdict the tool printed, not the status of the pipeline
+     it was wrapped in — and end a wrapper with `exit $rc`.
+   - **A check that skips itself is not a check that passed.** Chasing a total that moved between
+     1,653 and 1,654 found section E's "the end of the page clears the tab bar" guarded by
+     `if (end.low)`: on the Library, phone held sideways, the page had sometimes not settled 140ms
+     after the scroll, nothing was found, and nothing was asserted or said. Two verbose runs and a
+     `comm` named it. It now looks twice and, if it still finds nothing, is COUNTED and NAMED as
+     `NOT RUN` in the summary. Pre-existing since the suite was written; unrelated to the viewer.
 
 **Five traps from the safe-area work, each of which cost a wrong first answer:**
 

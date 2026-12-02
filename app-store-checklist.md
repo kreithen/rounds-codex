@@ -428,7 +428,9 @@ phone. Deferred deliberately; does not affect review or a US release.
 > it unfolds. Phones and the closed Duo are unchanged. `preflight.sh ios` 19 / 0 / 0, 826.3 MB
 > (866,395,062 bytes in 2,456 files); `verify_safe_area.js` 1,654 checks, 0 failed. The Mac steps
 > check **nine** numbers now, expecting **1, 2, 0, 6, 2, 1, 1, 1, 1**. Seen in Chromium only until
-> the physician rebuilds.
+> the physician rebuilds. `preflight.sh android` on the same chain: 19 / 0 / 0, 84.3 MB base and
+> 741.9 MB in eleven packs (its first run that day failed on a fault in the new test, not in the
+> app; `app-integration-queue.md` has it).
 >
 > ---
 >

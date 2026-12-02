@@ -286,6 +286,7 @@ const GEOM = `(function(L){
 
 let pass = 0, fail = 0;
 const failures = [];
+const notRun = [];   // a check that could not find what it measures: counted, never silently dropped
 /* Devices run concurrently, so each one writes to its own buffer and is printed whole. */
 const tally = (out, good, what, detail) => {
   if (good) pass++; else { fail++; failures.push(what + (detail ? '   ' + detail : '')); }
@@ -437,14 +438,28 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
       if (m.nav && m.nav.dir !== 'column') {
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await page.waitForTimeout(140);
-        const end = await page.evaluate(`(function(){
+        const END = `(function(){
           var lv=${LEAVES}(null), n=document.querySelector('.nav').getBoundingClientRect();
           var flow=lv.filter(function(l){return !l.pinned && l.y1>0 && l.y0<innerHeight;});
           var low=flow.reduce(function(a,l){return (!a||l.y1>a.y1)?l:a;},null);
           return {navTop:n.top, low:low};
-        })()`);
+        })()`;
+        let end = await page.evaluate(END);
+        /* THIS CHECK USED TO SKIP ITSELF IN SILENCE. With nothing found at the end of the page it
+           asserted nothing, and the suite's total moved between 1,653 and 1,654 from one run to the
+           next -- always the Library on a phone held sideways, a long page that had not settled
+           140ms after the scroll. A check that does not run is not a check that passed. It gets a
+           second look after a longer wait, and if it still finds nothing it is COUNTED and NAMED
+           in the summary instead of vanishing. */
+        if (!end.low) {
+          await page.waitForTimeout(450);
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          await page.waitForTimeout(300);
+          end = await page.evaluate(END);
+        }
         if (end.low) ok(end.low.y1 <= end.navTop + 0.75, `${name} / ${view}: E the end of the page clears the tab bar`,
            `${end.low.s} ends at ${Math.round(end.low.y1)}, the bar starts at ${Math.round(end.navTop)}`);
+        else notRun.push(`${name} / ${view}: E the end of the page clears the tab bar   (nothing was found at the end of the page, twice)`);
       }
     }
 
@@ -491,10 +506,20 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
               window is narrow for its height -- at the 94% width the rule caps it at. Against a
               payload built before 2026-12-02 this fails on every device from 600px, each one named
               with the size it had: that is the calibration. */
-        const byHeight = !!p && Math.abs(p.y0 - (safe.y0 + 8)) <= 1 && Math.abs(p.y1 - (safe.y1 - 8)) <= 1;
+        /* THE RULE SETS A WIDTH; the height follows from the artwork, which is 2:3. So the claim
+              is made through the width -- 1.5 times it is the safe height less 16 -- and the top and
+              bottom edges are measured as well WHEREVER THE ARTWORK IS THERE TO MEASURE. It is not
+              always: an Android payload is the base module alone, its 1,153 media files are in the
+              asset packs, and a page whose picture did not load is a 20pt box. The first version of
+              this check measured the edges unconditionally, passed on iOS, and failed
+              `preflight.sh android` ten times an hour after it was pushed -- on a layout that was
+              right. A check must not need the pictures to judge the frame they hang in. */
+        const drawn = !!p && p.h >= p.w * 1.4;
+        const byHeight = !!p && Math.abs(p.w * 1.5 - (sh - 16)) <= 1.5 &&
+          (!drawn || (Math.abs(p.y0 - (safe.y0 + 8)) <= 1 && Math.abs(p.y1 - (safe.y1 - 8)) <= 1));
         const byWidth = !!p && (p.w >= 0.94 * sw - 1 || p.w >= 1023);
         ok(byHeight || byWidth, `${name}: H the page takes the height of the safe area`,
-           p ? `${Math.round(p.w)} x ${Math.round(p.h)}pt in a safe area of ${Math.round(sw)} x ${Math.round(sh)}; it runs ${Math.round(p.y0)}..${Math.round(p.y1)}, the safe area ${safe.y0}..${safe.y1}` : 'no page');
+           p ? `${Math.round(p.w)} x ${Math.round(drawn ? p.h : p.w * 1.5)}pt${drawn ? '' : ' (from its width: the artwork is not in this tree)'} in a safe area of ${Math.round(sw)} x ${Math.round(sh)}; it runs ${Math.round(p.y0)}..${Math.round(p.y1)}, the safe area ${safe.y0}..${safe.y1}` : 'no page');
         ok(!!p && Math.abs((p.y0 - safe.y0) - (safe.y1 - p.y1)) <= 1 && Math.abs((p.x0 - safe.x0) - (safe.x1 - p.x1)) <= 1,
            `${name}: H ...and it is centred in the safe rectangle, both ways`,
            p ? `left ${Math.round(p.x0 - safe.x0)} right ${Math.round(safe.x1 - p.x1)} top ${Math.round(p.y0 - safe.y0)} bottom ${Math.round(safe.y1 - p.y1)}` : '');
@@ -724,7 +749,8 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
 
   console.log('');
   tally({ push: l => console.log(l) }, allErrs.length === 0, 'K zero page errors', allErrs.slice(0, 3).join(' | '));
-  console.log(`\n${pass} passed, ${fail} failed`);
+  console.log(`\n${pass} passed, ${fail} failed` + (notRun.length ? `, ${notRun.length} NOT RUN` : ''));
+  if (notRun.length) { console.log('\nnot run (these asserted nothing this time -- run again before trusting the total):'); for (const n of notRun) console.log('  ' + n); }
   if (fail) {
     console.log('\nfailures:');
     for (const f of failures.slice(0, 60)) console.log('  ' + f);
