@@ -23,6 +23,14 @@
  * rather than passing: exit 0 with a line saying nothing was checked.
  *
  * Run against the project as it stood at 1.1's first preparation (fc2a9b4) it fails 6 checks.
+ *
+ * AND A FOURTH THING, found 2026-12-02 on the morning of the build, off the physician's terminal:
+ * the iOS runtime was 8.5.0, which is INSIDE CVE-2026-103922 (critical). `npm ci` had ended with
+ * "2 critical" every time it was run since the advisory was published in August, here and on the
+ * Mac, and nobody read past the count -- the other nine findings are in build tools, and that made
+ * the tenth easy to file with them. iOS 1.0 shipped on it. Section 1b asserts the runtime is
+ * outside the advisory's ranges and that the three places which name its version agree. Against
+ * the project as it stood that morning (8b7cf2d) exactly that one check fails.
  */
 'use strict';
 const fs = require('fs');
@@ -72,6 +80,7 @@ const lock = JSON.parse(read('package-lock.json') || '{}');
 const locked = name => ((lock.packages || {})['node_modules/' + name] || {}).version || null;
 ok(!!deps['@capacitor/app'], 'package.json depends on @capacitor/app, the plugin that delivers an opened link', deps['@capacitor/app'] || 'absent');
 const core = locked('@capacitor/core'), app = locked('@capacitor/app');
+const iosRt = locked('@capacitor/ios'), andRt = locked('@capacitor/android');
 ok(!!app && !!core && app.split('.')[0] === core.split('.')[0], 'the lockfile pins it at the same major version as the core',
    `@capacitor/app ${app || 'not locked'}, @capacitor/core ${core || 'not locked'}`);
 const spm = read('ios/App/CapApp-SPM/Package.swift') || '';
@@ -85,7 +94,34 @@ const nm = path.join(REPO, 'node_modules', '@capacitor', 'app', 'package.json');
 if (fs.existsSync(path.join(REPO, 'node_modules'))) {
   const inst = fs.existsSync(nm) ? JSON.parse(fs.readFileSync(nm, 'utf8')).version : null;
   ok(inst === app, 'node_modules holds the version the lockfile names', `${inst || 'not installed -- run: npm ci'} / ${app}`);
+  const nmIos = path.join(REPO, 'node_modules', '@capacitor', 'ios', 'package.json');
+  const instIos = fs.existsSync(nmIos) ? JSON.parse(fs.readFileSync(nmIos, 'utf8')).version : null;
+  ok(instIos === iosRt, 'node_modules holds the iOS runtime the lockfile names',
+     `${instIos || 'not installed'} / ${iosRt}` + (instIos !== iosRt ? '   -- run: npm ci   (or `npx cap sync ios` will write the OLD version back into Package.swift)' : ''));
 } else console.log('  --   node_modules is not installed here (run `npm ci` in the project before building)');
+
+/* ---- 1b. the runtime that is compiled into the app --------------------------------------------- */
+/* The iOS runtime does not come out of node_modules: Xcode fetches capacitor-swift-pm at the EXACT
+   version `npx cap sync ios` writes into Package.swift, and it writes the version of @capacitor/ios
+   that is installed. So the lockfile, node_modules and that pin have to agree, or the project builds
+   a runtime nobody chose. The ranges are the advisory's own rows, copied 2026-12-02 from
+   github.com/ionic-team/capacitor/security/advisories/GHSA-rvm3-566m-v7fv ("remote content can be
+   loaded at the app origin via the internal HTTP proxy path"; the first patched 8.5 is 8.5.1). */
+const ADVISORY = { id: 'CVE-2026-103922', ranges: [['6.0.0', '6.2.2'], ['7.0.0', '7.6.9'], ['8.0.0', '8.3.5'], ['8.4.0', '8.4.3'], ['8.5.0', '8.5.1']] };
+const cmpV = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+const affected = v => !!v && ADVISORY.ranges.some(([lo, hi]) => cmpV(v, lo) >= 0 && cmpV(v, hi) < 0);
+const pin = (spm.match(/capacitor-swift-pm\.git",\s*exact:\s*"([^"]+)"/) || [])[1] || null;
+ok(!!pin && pin === iosRt, 'iOS: Package.swift pins the runtime the lockfile installs',
+   `pin ${pin || 'not found'}, @capacitor/ios ${iosRt || 'not locked'}` + (pin && iosRt && pin !== iosRt ? '   -- run: npm ci, then npx cap sync ios' : ''));
+const badIos = [pin, iosRt].find(affected);
+ok(!!iosRt && !badIos, `iOS: that runtime is outside ${ADVISORY.id}`,
+   badIos ? `${badIos} is INSIDE it -- move @capacitor/ios to the next patch release, then npx cap sync ios` : `${iosRt}`);
+ok(!!andRt && !affected(andRt), `Android: its runtime is outside ${ADVISORY.id}`, andRt || 'not locked');
+const resolved = (() => { try { return JSON.parse(read('ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') || 'null'); } catch (e) { return null; } })();
+const rpin = resolved && (resolved.pins || []).find(x => x.identity === 'capacitor-swift-pm');
+if (rpin) ok(rpin.state && rpin.state.version === pin, 'iOS: Package.resolved names the same runtime', `${rpin.state && rpin.state.version} / ${pin}` + (rpin.state && rpin.state.version !== pin ? '   (Xcode rewrites this file when it next resolves packages)' : ''));
+else console.log('  --   no Package.resolved entry for the runtime (Xcode writes one when it first resolves packages)');
 
 /* ---- 2. ...without changing what Android's Back button does ----------------------------------- */
 const cfg = JSON.parse(read('capacitor.config.json') || '{}');
@@ -125,6 +161,7 @@ const gradle = read('android/app/build.gradle') || '';
 const vc = (gradle.match(/versionCode (\d+)/) || [])[1], vn = (gradle.match(/versionName "([^"]+)"/) || [])[1];
 ok(!!vc && !!vn, 'Android: a version code and a version name are set', `versionName ${vn}, versionCode ${vc}`);
 console.log(`\n  WHAT WILL BE BUILT:  iOS ${mv[0]} (${bv[0]})   Android ${vn} (${vc})   links on ${HOST}`);
+console.log(`  CAPACITOR RUNTIME:   iOS ${pin || '?'}   Android ${andRt || '?'}`);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 console.log('This reads the project; it compiles nothing. Whether it BUILDS, and whether a tapped link really');

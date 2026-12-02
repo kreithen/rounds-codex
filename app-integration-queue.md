@@ -2021,6 +2021,21 @@ is this fix: 1 on the rebuilt payload, 0 on yesterday's. The web tree is untouch
 deployed. **`preflight.sh android` was not re-run today** — same chain, one CSS rule; run it before
 the Android build.
 
+**2026-12-02, during Mac step 1 — the iOS runtime was inside a published critical CVE, and is
+patched.** The physician's `npm ci` ended with "10 vulnerabilities (5 moderate, 3 high, 2
+critical)". Nine are in build tools. The tenth is `@capacitor/ios` 8.5.0: **CVE-2026-103922**
+(GHSA-rvm3-566m-v7fv, CVSS 9.3, published 2026-08-31), affected `>= 8.5.0, < 8.5.1` — a link
+activated inside the web view could load remote content at the app's own origin through
+`/_capacitor_http_interceptor_`. **iOS 1.0 (4) was built on 8.5.0.** `rounds-codex-native`
+`74b0dae`: `@capacitor/ios` → 8.5.1, the `capacitor-swift-pm` pin and `Package.resolved` with it
+(tag `6afa742`). 8.5.0 → 8.5.1 read as a tarball diff is three Swift files and is the fix alone.
+`verify_native_project.js` gained section 1b (the runtime's three version sources agree; both
+runtimes are outside the advisory's ranges) and a second summary line: against the morning's
+project 19 pass and exactly the advisory check fails; against the patched one 20 pass. **Not
+compiled** — the first open in Xcode fetches the 8.5.1 package. Exposure in this app was small
+(no user-supplied or remote links are rendered, no account on iOS). **Open copy decision for the
+physician:** whether What's New for 1.1 says so in a sentence.
+
 **Android 1.1 (version code 2) is prepared, not built:** `native/MAC-BUILD-ANDROID.md` has the
 ordered steps at its top. It delivers to Play what the web and the chain already have — the review
 button, the tablet sidebar, the layout tiers — plus the links.

@@ -407,7 +407,7 @@ phone. Deferred deliberately; does not affect review or a US release.
 > | **iPad sidebar, two panes, full-size viewer** | ✅ in the payload. ⚠ and a bug in them is fixed: the app builds stretched the sidebar to twice its height (see `CLAUDE.md`). |
 > | **App icon** | ❌ **NOT a defect — the September entry below was wrong.** The icon in the project has a complete ring. Left alone; see the corrected item. |
 > | **What's New, Duo screenshots, iPad screenshots** | ✅ drafted: `app-store-submission-draft.md`, `native/SCREENSHOT-SHOTLIST.md`. |
-> | **Capacitor** | unchanged, 8.5.0. The project already has the scene life cycle the new SDK requires. |
+> | **Capacitor** | ~~unchanged, 8.5.0~~ **iOS runtime 8.5.1 since 2026-12-02** — 8.5.0 is inside CVE-2026-103922 (critical), and 1.0 shipped on it. 8.5.1 is that fix and nothing else. The project already has the scene life cycle the new SDK requires. |
 >
 > **Payload built and verified 2026-12-01 from the LIVE v153 tree (`rounds-codex-app` `d55031d`),
 > with the link handler in the chain: `preflight.sh ios` 19 passed, 0 failed, 0 skipped**, 826.3 MB

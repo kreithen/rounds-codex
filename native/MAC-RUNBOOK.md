@@ -38,6 +38,7 @@ a pasted block leaves its last line un-run.
 | **"Leave us a review"** | Opens the App Store on the review sheet. In 1.0 it shows a message saying the app is not in the store yet. |
 | **Shared links** | Open in the app, **on the page the link names**. In 1.0 they open Safari: the project claimed the wrong host. And nothing told the app which page — see "Shared links: the half that was missing" below. |
 | **Status bar** | White clock and icons on the dark app in every appearance. In 1.0 they are dark on dark when the phone is in light mode. |
+| **A security patch** | The Capacitor runtime inside the app goes from 8.5.0 to **8.5.1**. 8.5.0 has a published critical flaw (CVE-2026-103922); 1.0 was built two weeks before it was announced. Found on 2026-12-02, the day of the build. |
 
 ## What Apple actually requires, with the source
 
@@ -137,10 +138,18 @@ npm ci
 (`git pull` matters even if you checked this branch out earlier today: it gained a second commit
 that evening, and `git checkout` alone does not fetch it.)
 
-That branch is three changes on top of what built 1.0: the version is **1.1 (5)**,
-`App.entitlements` claims `rounds-codex.netlify.app`, and the project has one more dependency —
+That branch is four changes on top of what built 1.0: the version is **1.1 (5)**,
+`App.entitlements` claims `rounds-codex.netlify.app`, the project has one more dependency —
 Capacitor's own App plugin, which is what hands a tapped link to the app (`npm ci` just installed
-it). One command reads the project and says what it is about to build:
+it) — and the Capacitor runtime is the patched **8.5.1** (see "A security patch" in the table at
+the top).
+
+**`npm ci` ends with "9 vulnerabilities … 1 critical" and suggests `npm audit fix`. Do not run
+it.** Those nine are in the command-line tools that run on this Mac while building; none of them
+is inside the app, and `npm audit fix` would change versions this build was tested with. (Until
+2026-12-02 it said ten and two. The tenth was the one that mattered, and it is fixed.)
+
+One command reads the project and says what it is about to build:
 
 ```sh
 cd ~/rounds-codex
@@ -149,11 +158,16 @@ cd ~/rounds-codex
 node scripts/verify_native_project.js ../rounds-codex-ios --web ../rounds-codex-app
 ```
 
-Expect **`0 failed`** and this line:
+Expect **`0 failed`** and these two lines:
 
 ```
 WHAT WILL BE BUILT:  iOS 1.1 (5)   Android 1.1 (2)   links on rounds-codex.netlify.app
+CAPACITOR RUNTIME:   iOS 8.5.1   Android 8.5.2
 ```
+
+If it says `iOS 8.5.0`, or fails on "node_modules holds the iOS runtime", the project was pulled
+but `npm ci` was not run again: run it, then this check again. **Do not run `npx cap sync ios`
+until this passes** — with the old runtime still installed, it would write the old version back.
 
 Any `FAIL` names what is wrong, and usually the command that fixes it. Do not go on past one.
 

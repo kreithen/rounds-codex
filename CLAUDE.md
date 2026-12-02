@@ -1304,8 +1304,26 @@ sizes or insets — these are divisions by 3, not quotations):
   what the photographs of a friend's Duo showed in November (**not** the 469–719 gap; that gap is
   what the rebuild CREATES by handing the app the whole inner display). No Info.plist key exists.
 - **The Xcode project needed nothing for it.** It has been on the UIScene life cycle since
-  Capacitor 8.5 generated it, which is the iOS 27 SDK's one hard requirement. Capacitor stays at
-  8.5.0 (8.5.0 → 8.6.3 read as a diff: security hardening, nothing about the device).
+  Capacitor 8.5 generated it, which is the iOS 27 SDK's one hard requirement. ~~Capacitor stays at
+  8.5.0 (8.5.0 → 8.6.3 read as a diff: security hardening, nothing about the device).~~
+  **WRONG CALL, corrected 2026-12-02: the iOS runtime is 8.5.1.** 8.5.0 is inside
+  **CVE-2026-103922** (GHSA-rvm3-566m-v7fv, critical, published 2026-08-31): a link activated
+  inside the web view could reach `/_capacitor_http_interceptor_` and load any remote page AT THE
+  APP'S OWN ORIGIN. **iOS 1.0 (4) shipped on it**, and 1.1 was an hour from being archived on it.
+  I had read the fix the day before and filed it as "security hardening, nothing about the
+  device" — true, and the wrong question: **a diff that reads as security hardening is a reason
+  to TAKE the release, and "does this help the feature I am building" is not the test for a
+  runtime that ships inside the app.** `npm ci` had ended with "2 critical" on every run since
+  August, here and on the Mac; nine of the ten findings are in build tools, which made the tenth
+  easy to file with them. It was read at last off a screenshot of the physician's terminal.
+  8.5.1 is the fix and nothing else (three Swift files, read as a tarball diff); Android was
+  already on 8.5.2. **The iOS runtime is NOT what is in `node_modules`** — Xcode fetches
+  `capacitor-swift-pm` at the `exact:` version `npx cap sync ios` writes into
+  `CapApp-SPM/Package.swift`, which is the installed `@capacitor/ios` version — so lockfile,
+  `node_modules` and pin must agree; `verify_native_project.js` §1b asserts that and that both
+  runtimes are outside the advisory's ranges (1 failure on the morning's project, naming it).
+  Exposure in THIS app is small — it renders no user-supplied or remote links and holds no
+  account on iOS — but that is an argument about likelihood, not a reason to ship it twice.
 - **The badge is awarded for screenshots.** Submitting Duo screenshots (1398 × 2034 outer,
   2007 × 2853 / 2853 × 2007 inner) puts it on the product page. From April 2027 every upload needs
   the iOS 27 SDK and Duo screenshots become required for 27.1 builds.
