@@ -1599,6 +1599,38 @@ a case that may not exist.
   control that looks like the one that fails, name where the working one IS ("the menu bar at
   the very top of the Mac's screen"), not just what it is called.
 
+**2026-12-03, the upload — 1.1 (5) IS WITH APPLE, and it took seven rounds that should have been one:**
+- **Xcode 27.2 opened the Organizer's upload with "No Accounts".** The sign-in did not survive the
+  move to the new Xcode. `Settings → Apple Accounts → Sign In…` first.
+- **Then: "Unable to process request - PLA Update available … agree to the latest Program License
+  Agreement" and "No signing certificate "iOS Distribution" found".** **Quitting Xcode (⌘Q),
+  reopening it and distributing again uploaded the build.** Nothing was accepted in between,
+  because nothing was ever offered: the Account page, its Agreements card, App Store Connect
+  (Chrome and Safari) and the Certificates page all showed no notice.
+- **The order I worked it in was the mistake.** Five rounds of website pictures and four web
+  look-ups came before the two-minute test, and when I finally proposed that test I had just
+  told the physician it would probably fail. **When a tool refuses something account-level
+  straight after a fresh sign-in, quit it, reopen it and try again BEFORE investigating the
+  account.** It costs two minutes and it is the only step that can end the problem.
+- **Two wrong inferences, each from a real fact.** (1) Xcode listed the sign-in as **"Admin"**, so I
+  concluded the membership belonged to a second Apple sign-in. Users and Access showed ONE user,
+  "Account Holder, Admin": **Xcode 27 labels the Account Holder "Admin". Read a role where it is
+  authoritative, not off another tool's label.** (2) Every public report of this message since
+  October was cleared by accepting an agreement, so I predicted the retry would fail. Other
+  people's cause is a prior, not a reading of this account.
+- **The second error is a knock-on, and by design.** The August uploads signed with the
+  cloud-managed certificate ("Distribution Managed" on the Certificates page, good to 2027-08-17),
+  so the Mac holds no distribution certificate with a private key and never did. When Xcode
+  cannot reach the signing service, that is the next thing it reports. Not a thing to fix.
+- **UNEXPLAINED, and it may come back as a real block.** The Agreements card reads "Issued August
+  18, 2026. Accepted August 18, 2026", and Apple's news feed shows newer versions of the Program
+  License Agreement on **October 13 and October 29, 2026** that neither site offers this account.
+  I cannot tell whether the restart cured it or the web sign-ins made in between did. **If the
+  same message returns and a restart does not clear it:** only the Account Holder can accept, at
+  the top of `developer.apple.com/account` (Apple's roles page: "by the date noted on your
+  developer account landing page"); failing that, Apple Developer Support calls back from a
+  request started at `developer.apple.com/contact`, US lines Mon–Fri 9 AM–7 PM Central.
+
 **Still true and easy to forget:**
 - ~~**Nothing here has run on WebKit, iOS or a Duo.**~~ **It has run on the Duo SIMULATOR
   (2026-12-02), which is WebKit, and the layout held in five positions.** Still true: no real

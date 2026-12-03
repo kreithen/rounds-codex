@@ -428,7 +428,12 @@ is nothing a shipped app's page can ask for yet; the gap is the platform's, not 
 ## 5. The two fixes, on a real phone
 
 Neither can be tested in the simulator — it has no App Store app and does not fetch link
-associations the way a device does. Install on your iPhone from Xcode (cable, Developer Mode on).
+associations the way a device does. ~~Install on your iPhone from Xcode (cable, Developer Mode on).~~
+**Changed 2026-12-03: upload first (step 6), then install the uploaded build through TestFlight** —
+the way build 4 reached the phone in August, and it tests the very binary Apple will review. Once
+Apple's "completed processing" email arrives: open the **TestFlight** app on the iPhone, tap
+**Rounds Codex**, tap **Update**. If 1.1 (5) is not offered there, add it by hand in App Store
+Connect: the app → **TestFlight** → the internal group → **Builds** → **+**.
 
 - **About → Leave us a review.** The App Store should open on Rounds Codex with the *Write a Review*
   sheet up. The address is `https://apps.apple.com/app/id6802452599?action=write-review` — Apple's
@@ -512,7 +517,25 @@ disturb it.
 
 1. Run destination **Any iOS Device (arm64)**.
 2. **Product → Archive**.
-3. Organizer → **Distribute App** → App Store Connect → Upload.
+3. Organizer → **Distribute App** → App Store Connect → Upload. **Not "TestFlight Internal Only"** —
+   a build sent that way can never be submitted for review.
+
+**✅ DONE 2026-12-03: "App 1.1 (5) uploaded".** Three things stood in the way, in this order:
+
+| what Xcode said | what it was | what cleared it |
+|---|---|---|
+| "App Store Connect access … is required. **No Accounts**" | The sign-in did not come across to Xcode 27.2. | **Xcode → Settings → Apple Accounts → Sign In…** Type the password only into Xcode's own window. |
+| "Unable to process request - **PLA Update available** … agree to the latest Program License Agreement" | Not established. No Apple page offered an agreement to accept. | **Quit Xcode (⌘Q), open it again, Window → Organizer, Distribute App again.** It uploaded. |
+| "No signing certificate **"iOS Distribution"** found" | A knock-on of the line above. Uploads are signed with Apple's cloud-managed certificate, so this Mac has no distribution certificate of its own and does not need one. | Nothing. It goes when the line above goes. |
+
+**If "PLA Update available" comes back: restart Xcode and try again FIRST.** Only if that fails,
+look for a notice at the top of `developer.apple.com/account` — the Account Holder is the only
+one who can accept it, and Xcode 27 shows that person as "Admin", which is the same sign-in.
+If there is no notice, start a request at `developer.apple.com/contact`; Apple calls back,
+Monday to Friday, 9 AM to 7 PM Central.
+
+**Then wait.** Apple processes the build and emails when it is ready (usually 15–30 minutes;
+this one is 826 MB). Until that email, the build is in neither TestFlight nor the version page.
 
 ## 7. App Store Connect, for 1.1
 
