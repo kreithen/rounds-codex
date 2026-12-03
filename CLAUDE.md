@@ -1577,6 +1577,28 @@ a case that may not exist.
   `.lightContent` (read from `SystemBars.swift`), so the clock goes white. 1.0 follows the system
   appearance, i.e. dark-on-dark in light mode.
 
+**2026-12-03, the second sitting on the simulator — what it settled and what it cost:**
+- **The larger viewer is CONFIRMED on WebKit**: both open positions show the page at the new size,
+  and closing the phone left the reader on the same page.
+- **"The page is sideways when I close the phone" was the simulator's pose, not the app.** Rotate
+  turns the simulated phone and Closed keeps it turned; Device Hub then DRAWS that closed phone
+  standing up, so a correct landscape layout looks like a sideways page. The proof was in the
+  picture: the page was centred away from the camera end by the left inset a sideways phone
+  reports. `Device → Orientation → Portrait` stood it upright. **Before changing an orientation
+  setting because of a simulator picture, work out which way the simulated phone is facing** —
+  the drawing is not evidence. Apple's rule, read that day: the outer display "behaves like any
+  other iPhone" (the app's orientation list applies, no upside-down), and on the inner display
+  "interface orientations are ignored". So a portrait-only iPhone list would lock the closed Duo
+  AND every ordinary iPhone, and leave the open phone turning. Offered; not taken.
+- **Device Hub's Screenshot BUTTON fails on the Duo (Xcode 27.2)**: "Cannot choose between 2
+  displays. Specify one by its unique ID". **`Controls → Screenshot` in the menu bar works**, and
+  gives 1398 × 2034 closed and 2853 × 2007 open. `native/SCREENSHOT-SHOTLIST.md` has the detail.
+- **The physician works one or two commands at a time and sends a picture after each.** A
+  twelve-step list was answered with "what is the next step exactly". Give the next small block,
+  say what each line should print, and say when to send the picture. And when a list has a GUI
+  control that looks like the one that fails, name where the working one IS ("the menu bar at
+  the very top of the Mac's screen"), not just what it is called.
+
 **Still true and easy to forget:**
 - ~~**Nothing here has run on WebKit, iOS or a Duo.**~~ **It has run on the Duo SIMULATOR
   (2026-12-02), which is WebKit, and the layout held in five positions.** Still true: no real

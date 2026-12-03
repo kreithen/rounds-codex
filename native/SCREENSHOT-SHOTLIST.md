@@ -92,6 +92,20 @@ Sizes, from Apple's *Screenshot specifications* page (read 2026-12-01):
 (This file said **⌘S** until 2026-12-01. That was the old Simulator app, written from memory;
 Apple's page for Device Hub names the button and no shortcut.)
 
+**DONE ON THE MAC 2026-12-03, AND THE BUTTON DOES NOT WORK FOR THIS PHONE — USE THE MENU.**
+On Xcode 27.2 the Screenshot button under an iPhone Duo raises a box, *"Action Failed. Cannot
+choose between 2 displays. Specify one by its unique ID"*, listing the inner display
+(`LCD-1 (primary-1)`, 2007x2853) and the outer one (`LCD (primary)`, 1398x2034), and saves
+nothing. **`Controls → Screenshot`, in the menu bar at the top of the Mac's screen, works every
+time**, for both displays, and picks the one that is showing: **1398 × 2034** with the phone
+closed and upright, **2853 × 2007** with it open as it unfolds — exactly Apple's two sizes, so
+there is nothing to resize or rotate. Files land on the Desktop as
+`Screenshot iPhone Duo MM-DD-YYYY at H.MM.SS AM.png`. None came out black.
+Two things that cost time: the physician kept reaching for the button (it is the obvious control,
+and an earlier version of this list told them to), and a size check that read the NEWEST file on
+the Desktop reported one of their own Mac screenshots, because no simulator picture had been
+saved yet. List them by name instead: `ls -t ~/Desktop | grep "iPhone Duo"`.
+
 **Check the first one of each size before shooting the set.** Type this, then a space, then drag
 the file from the Desktop onto the Terminal window so its path fills in, and press Return:
 

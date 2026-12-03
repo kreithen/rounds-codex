@@ -382,6 +382,17 @@ minus it, `rulesShifted` equals `rulesFound`. Open, held so it is taller than wi
   across. If one of them is pushed to the right with an empty band down the left, that is the
   fault; tell me which.
 - **Open, held upright:** the ordinary tab bar along the bottom, three cards across.
+- **Closed after the open phone was turned: the app is sideways, and that is the SIMULATOR.**
+  (2026-12-03, reported as a fault: "when we go from open to closed the image should be vertical".)
+  Rotate turns the simulated phone and it stays turned when you click Closed — an open phone held
+  upright and then folded shut is a phone lying on its side — so the app, correctly, shows its
+  landscape layout, and Device Hub draws that closed phone standing up, which makes the page look
+  sideways. Apple: *"The interface orientation on the outer display behaves like any other
+  iPhone."* **`Device → Orientation → Portrait`** in the top menu bar stands it upright, and the
+  page with it; the physician confirmed that with a picture. Nothing was changed in the app.
+  The option not taken, in case it is asked for again: making iPhone portrait-only in `Info.plist`
+  would hold the closed Duo upright always, and every ordinary iPhone with it; Apple's engineers
+  say the INNER display ignores that list, so the open phone would still turn.
 - **Open, either way round, with an illustration filling the screen:** the page runs from just
   under the strip (or the top of the screen) to just above the home bar. For about three seconds
   after you open it, swipe or tap, three things sit **over** the page — the title in a dark pill at
@@ -510,6 +521,9 @@ disturb it.
   sizes in `native/SCREENSHOT-SHOTLIST.md`, which also says how Device Hub takes them (a button
   under the device; the file lands on the Desktop) and what to do about the one fault Apple lists:
   **a Duo screenshot can come out black for the first few minutes after the simulator starts.**
+  **Take them with `Controls → Screenshot` in the Mac's top menu bar, NOT the button under the
+  phone** — on Xcode 27.2 the button fails on this device with "Cannot choose between 2 displays"
+  (found on the Mac, 2026-12-03; the menu item gave the right size for both displays every time).
   Shoot while the simulator is still up from step 4, when those minutes have long passed.
   Apple's news post also mentions a **preview tool in App Store Connect** that shows how the
   product page will look on an iPhone Duo; ⚠ it does not say where it is, so look for it beside the
