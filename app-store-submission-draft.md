@@ -371,6 +371,40 @@ changed for the user, not the build.
 
 *(627 characters of a 4,000 limit, counted by script, not by eye.)*
 
+**Revised 2026-12-03, after the simulator run. Two sentences are new, and each is the physician's
+to keep or cut:**
+
+> iPhone Duo. Rounds Codex now uses the whole of both displays. Open the phone and the tab bar moves to the side, the library goes from two cards across to three, and you stay on the page you were reading. Illustrations open at the full height of the screen.
+>
+> iPad. A sidebar, and the list stays open beside what you are reading — choose another condition, drug or calculator without losing your place. Gallery pages open at full size.
+>
+> Shared links open in the app. Tap a Rounds Codex link in Messages or Mail and it goes straight to that condition.
+>
+> "Leave us a review" now takes you to the App Store.
+>
+> The clock and status icons are now readable when your phone is in light mode.
+>
+> This update also includes a security fix in the framework the app is built on.
+
+*(760 characters with both new sentences, 680 with the first alone; counted by script.)*
+
+- **"Illustrations open at the full height of the screen."** True of the payload built from
+  `rounds-codex` `2a673fb` or later (the larger full-screen page, asked for from the simulator on
+  2026-12-02). **Cut it if that change is taken back out** after it has been seen on the simulator.
+  "Fill the screen" would be wrong: unfolded, the page is as tall as the display and under half
+  its width.
+- **"This update also includes a security fix in the framework the app is built on."** The
+  Capacitor runtime went from 8.5.0 to 8.5.1 (CVE-2026-103922). Recommended: keep it. It is true,
+  it is one plain sentence, and a reader who later learns of the advisory finds it was said.
+  Exposure in this app was small, so nothing stronger is warranted. It is a copy decision.
+
+**What the simulator settled on 2026-12-02** (Xcode 27.2, iOS 27.2), against the table that follows:
+both displays are used and nothing sits under the strip; the tab bar moves to the side when the
+phone opens; the library is two cards across closed and three open; the clock is white.
+**Still to be seen before this is pasted:** that you stay on the page across a fold (open a
+condition, click Closed, then Open); the shared links and the review button, which need a real
+iPhone; and the iPad sidebar, which the iPad simulator can show.
+
 **Every line is a claim about the binary, and three of them have not been seen on a device.** Do not
 paste this until steps 4 and 5 of the 1.1 section in `native/MAC-RUNBOOK.md` have passed:
 
