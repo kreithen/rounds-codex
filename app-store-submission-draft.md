@@ -208,7 +208,8 @@ the console.
 Rounds Codex is a clinical study reference for nursing and medical students, designed and
 clinically reviewed by a team of clinicians. Every illustration in it is original. It works
 entirely offline — every page, image and question is on your device the moment it finishes
-downloading.
+downloading. On iPad the library stays open beside whatever you are reading, so you can move
+between conditions without losing your place.
 
 Three modes, one library. Switch between Nursing, Medical and Resident and the same 183
 conditions rewrite themselves for what you actually need: assessment and interventions for
@@ -335,9 +336,12 @@ as category-shopping and doesn't avoid the scrutiny anyway.
 
 ### Copyright
 
-`© 2026 Rounds Codex, Inc.`
+~~`© 2026 Rounds Codex, Inc.`~~ **`© 2026 Rounds Codex, LLC` — entered with 1.1, 2026-12-03.**
 
-Matches the footer on all 1,020 illustration pages, and the Apple Developer Program seller name.
+The filed company is an LLC and the app's footer says so from this build. The 1,020 illustration
+pages still read `Inc.`, which the 1.1 reviewer notes explain; re-rendering them is a separate job.
+*(The line this replaces said the old value matched "the Apple Developer Program seller name". It
+never did: the account is enrolled as an individual.)*
 
 ### URLs
 
@@ -357,7 +361,7 @@ possibly not to fetch.
 Version `1.0` — first release, so "What's New" isn't shown. For 1.1 onward, keep it to what
 changed for the user, not the build.
 
-#### What's New in 1.1 — drafted 2026-12-01, NOT submitted
+#### What's New in 1.1 — drafted 2026-12-01, **SUBMITTED 2026-12-03** (the revised text below, both optional sentences kept)
 
 > iPhone Duo. Rounds Codex now uses the whole of both displays. Open the phone and the tab bar moves to the side, the library goes from two cards across to three, and you stay on the page you were reading.
 >
@@ -533,6 +537,45 @@ WHERE TO LOOK
   • "Take the Quiz" on any condition
   • Calculators tab — CHA2DS2-VASc is a good one to try
   • USMLE PREP button in Medical mode
+```
+
+#### The notes as submitted with 1.1 (2026-12-03) — 3,523 of 4,000 characters
+
+The block above is what went to Apple with 1.0 and is kept as the record of it. For 1.1 three things
+changed: a first paragraph saying what the update adds; the OWNERSHIP paragraph, because the app's
+footer now reads `Rounds Codex, LLC` while the illustration pages still read `Inc.`; and the button
+names under WHERE TO LOOK, which had drifted from the app ("Illustrations" is **Image Gallery**, the
+tab is **Clinical Calculators**). Paste it unwrapped, as here — a hard-wrapped paste puts line breaks
+in the middle of sentences.
+
+```
+NEW IN 1.1
+This update adds layouts for iPhone Duo (both displays) and for iPad (a sidebar, with the list open beside the page being read). Links to the app's own pages on rounds-codex.netlify.app now open in the app, which is what the Associated Domains entitlement is for. It also fixes the "Leave us a review" button and the status bar's colour in light mode, and updates the Capacitor runtime. The app is still free, with no sign-in and no purchases, and it collects no data.
+
+Rounds Codex is a study reference for nursing and medical students. All content is designed and clinically reviewed by a team of practising clinicians, led by Dr. J. Kreithen, a practising physician and the company's Founder and Clinical Lead. The company is physician-owned.
+
+OWNERSHIP OF THE CONTENT
+This account is enrolled as an individual. The copyright notice in the app reads "© 2026 Rounds Codex, LLC" because that company owns the content; the account holder is its owner and is authorised to publish this app on its behalf. The illustration pages still carry an earlier form of the same notice ("Rounds Codex, Inc."); they belong to the same company and will be corrected in a later update. The illustrations, the condition text and the practice questions were produced for Rounds Codex using generative AI, from prompts written by our clinical lead, and each was reviewed and verified by him before it was included. The app's About page discloses this. No third-party copyrighted material is reproduced in the app.
+
+EDUCATIONAL USE, NOT CLINICAL USE
+The app is a study aid and says so on first launch, before any content is reachable: the user must accept a disclaimer stating that it is not medical advice, that it does not replace a supervising clinician, and that anything done for a real patient must be approved by an attending, preceptor or clinical instructor. The same language appears in the App Store description and in the in-app Terms.
+
+The app makes no diagnosis, gives no patient-specific recommendation, and never reports a predicted exam score or probability of passing — practice scores are labelled as practice scores throughout.
+
+ABOUT THE CALCULATORS (Guideline 1.4.1)
+Nine of the ten calculators are published clinical decision scores reproduced for study — Wells, PERC, CHA2DS2-VASc, HAS-BLED, CURB-65, qSOFA, MAP and BMI/BSA. The tenth, "Weight-Based Dose & Volume", is a nursing-school dosage-calculation practice exercise, not a prescribing tool. Its own on-screen purpose text reads: "Work out the dose for a weight-based order and the volume to measure from a given supply. Do the sum yourself first, then use this to check it." It contains no drug database and cannot look up or suggest a drug or a dose; the student supplies every number.
+
+OFFLINE AND SELF-CONTAINED
+The entire library ships inside the app — 183 conditions, 1,020 illustrations, 1,840 quiz questions, 1,010 USMLE-style items. The app makes no network request to load content and downloads no executable code at runtime.
+
+WHERE TO LOOK
+• Library tab, tap any condition — the three-mode switch is at the top
+• "Image Gallery" on a condition, e.g. Heart Failure — then swipe between images, and past the last one to continue into the next gallery
+• "Take the Quiz" on any condition
+• Clinical Calculators tab — CHA2DS2-VASc is a good one to try
+• USMLE PREP button in Medical Student mode
+• iPad, held sideways: the sidebar, and the list beside an open condition
+• iPhone Duo: open the phone on the Library — the tab bar moves to the side
 ```
 
 Cut the ABOUT THE CALCULATORS paragraph only if you remove that calculator. Otherwise leave it in —

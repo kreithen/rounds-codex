@@ -1661,6 +1661,36 @@ export-compliance answer does not. What the physician saw:
 - **Still not seen:** a real iPhone Duo (simulator only), and the iPad layout on anything but the
   web and the iPad simulator.
 
+**2026-12-03, SUBMITTED. iOS 1.1 (5) is "Waiting for Review", set to release itself on approval.**
+The exact fields, in the order that worked, are in `native/MAC-RUNBOOK.md` §7 of the 1.1 section;
+the texts that went in are in `app-store-submission-draft.md`.
+- **The iPad layout was seen on WebKit first** (iPad Pro 13-inch (M5) simulator, iPadOS 27.2). The
+  picture measures to the design: the bar of buttons 286pt tall against 287 (the stretched one
+  was 498), the container from 348 to 1228, the quiz exactly centred with no bar. And the clock
+  is white in light mode on the real iPhone, on the physician's word.
+- **What went with the build:** nine iPhone Duo screenshots (they are what Apple awards the badge
+  for), four new iPad screenshots, What's New, the description with its two wrong claims fixed
+  and one iPad sentence added, Copyright as `LLC`, and reviewer notes rewritten for 1.1.
+- **App Store Connect has an "iPhone Duo" screenshot tab, and it is ONE set that takes all four
+  sizes.** The shot list had hedged on whether both displays were wanted. Both went in together.
+- **A counter is a checksum.** Each text was counted here before it was pasted, and the box's
+  "characters remaining" read exactly 4,000 minus that, three times out of three. Give the
+  expected counter with any text someone else pastes for you.
+- **Two instructions in one message: the one the reader is waiting for gets done.** The tidy-up
+  commands for the iPad pictures shared a message with "open App Store Connect"; the second was
+  done and the first skipped, and twenty minutes later the question was "where are the ipad
+  screenshots?". One line that works from either state fixed it (`mkdir -p …; mv … 2>/dev/null;
+  open …`). Either leave an optional step out or give it a message of its own.
+- **"Send me the four files" got four pictures of the Mac's window.** Right screens, wrong files;
+  `sips` on `~/Desktop/*iPad*.png` found nothing saved. **Check that the files exist, at the right
+  size, before sending anyone to upload them.**
+- **Three dated notices are on the App Store Connect page** and are in `app-store-checklist.md`:
+  age-rating answers by 2027-01-15; a security assessment and an AIGC declaration for the China
+  mainland storefront by 2027-01-31. None blocked this submission. The China pair is a decision
+  (comply, or leave that storefront), and nothing about either filing has been read yet.
+- **Left undone on the Mac:** Xcode's rewritten `Package.resolved` in `~/rounds-codex-ios` is not
+  committed, so `kreithen/rounds-codex-native` is one file behind what was shipped.
+
 **Still true and easy to forget:**
 - ~~**Nothing here has run on WebKit, iOS or a Duo.**~~ **It has run on the Duo SIMULATOR
   (2026-12-02), which is WebKit, and the layout held in five positions.** Still true: no real

@@ -427,6 +427,12 @@ is nothing a shipped app's page can ask for yet; the gap is the platform's, not 
 
 ## 5. The two fixes, on a real phone
 
+**✅ ALL PASSED ON A REAL iPHONE, 2026-12-03 (TestFlight, 1.1 (5)):** the review button, the three
+link taps, Airplane Mode, and the clock in light mode (the last on the physician's word, no
+picture). **The iPad layout was then seen on the iPad Pro 13-inch (M5) simulator, iPadOS 27.2:**
+the short bar of five buttons, the list beside an open condition, the quiz dead centre with no
+bar, and a full-height illustration.
+
 Neither can be tested in the simulator — it has no App Store app and does not fetch link
 associations the way a device does. ~~Install on your iPhone from Xcode (cable, Developer Mode on).~~
 **Changed 2026-12-03: upload first (step 6), then install the uploaded build through TestFlight** —
@@ -538,6 +544,30 @@ Monday to Friday, 9 AM to 7 PM Central.
 this one is 826 MB). Until that email, the build is in neither TestFlight nor the version page.
 
 ## 7. App Store Connect, for 1.1
+
+**✅ SUBMITTED 2026-12-03 — "1 Item Submitted", *Waiting for Review*.** What the page is like now,
+and the order that worked:
+
+1. Apps → the app → the blue **+** beside **iOS App** → `1.1` → Create.
+2. **App Previews and Screenshots** (a tab beside the new, optional "Header and Search Results").
+   Devices are tabs: *iPhone with Dynamic Island (medium display)*, **iPhone Duo**, *iPad 13"
+   display*, *Apple Watch*.
+   - **iPhone:** the August set carries over ("Using Existing Assets"). Left alone.
+   - **iPhone Duo is ONE set of up to ten and takes all four sizes** (1398 × 2034, 2034 × 1398,
+     2007 × 2853, 2853 × 2007), so the five closed and four open pictures went in together.
+   - **iPad:** four new landscape pictures at 2752 × 2064 replaced the August set.
+3. **What's New** and the **Description**, pasted whole. The counters under the boxes are a free
+   check that a paste arrived complete: they read 3,240 and 1,322, which is 4,000 less the 760 and
+   2,678 characters counted here beforehand. **Say the expected counter with every text.**
+4. **Copyright** → `LLC`. **Build** → Add Build → 5. No encryption question was asked.
+5. **App Review Information → Notes**, replaced (counter 477). **Version Release** → automatic.
+6. **Save**, then **Add for Review**, then the confirmation.
+
+**The iPad pictures were nearly uploaded as window grabs.** Asked for four simulator screenshots,
+the physician sent four pictures of the Mac's window, frame and all — the right screens, the wrong
+files. `sips -g pixelWidth -g pixelHeight ~/Desktop/*iPad*.png` said "not a valid file": nothing
+had been saved. **Check the files exist at the right size before sending anyone to upload them.**
+Retaken with `Controls → Screenshot`, 2752 × 2064 each.
 
 - **What's New** — drafted in `app-store-submission-draft.md`, under "What's New in 1.1".
 - **iPhone Duo screenshots** — this is what puts the badge on the page. Shot list and exact pixel
