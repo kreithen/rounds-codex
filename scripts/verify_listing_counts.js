@@ -105,23 +105,23 @@ const CLAIMS = [
      the "1,820 condition" of "1,820 condition quizzes" and reported the page as claiming 1,820
      conditions -- the same defect the audio note above describes, reintroduced while fixing a
      different one. The singular is only ever valid in front of "guides". */
-  ['conditions',              need('conditions'),                /(?<![\d,])(?<!audio for )([\d,]+) (?:conditions\b|condition guides\b)/g],
-  ['illustrated galleries',   need('galleries (real artwork)'),  /([\d,]+) illustrated galleries/g],
-  ['illustration pages',      need('illustration pages'),        /([\d,]+)\+? original (?:full-page |clinical |medical )*illustrations/g],
-  ['illustration titles',     need('illustration pages'),        /([\d,]+) illustration titles/g],
-  ['quiz questions',          need('quiz questions'),            /([\d,]+) (?:practice questions|condition quizzes)/g],
-  ['USMLE items',             need('USMLE items'),               /([\d,]+) USMLE(?:-style items|-style\b|,| questions)/g],
-  ['USMLE Step 1',            need('Step 1'),                    /Step 1 \(([\d,]+)\)/g],
-  ['USMLE Step 2 CK',         need('Step 2 CK'),                 /Step 2 CK \(([\d,]+)\)/g],
-  ['USMLE Step 3 Day 1',      need('Step 3 Day 1'),              /Step 3 Day 1 \(([\d,]+)\)/g],
-  ['USMLE Step 3 Day 2',      need('Step 3 Day 2'),              /Day 2 \(([\d,]+)\)/g],
-  ['illustrated USMLE items', need('illustrated USMLE items'),   /([\d,]+) of them illustrated/g],
-  ['NCLEX items',             need('NCLEX items'),               /([\d,]+) NCLEX(?:-style items|-style\b|,| questions)/g],
-  ['drug entries',            need('drug entries'),              /([\d,]+)(?: drug entries|-drug pharmacology)/g],
-  ['calculators',             need('calculators'),               /([\d,]+) clinical calculators/g],
-  ['guideline entries',       need('guideline entries'),         /([\d,]+) (?:clinical )?guideline updates/g],
-  ['resident entries',        need('resident entries'),          /([\d,]+) resident-level entries/g],
-  ['audio recordings',        need('audio recordings'),          /audio for ([\d,]+) conditions/g],
+  ['conditions',              need('conditions'),                /(?<![\d,])(?<!audio for )(\d[\d,]*) (?:conditions\b|condition guides\b)/g],
+  ['illustrated galleries',   need('galleries (real artwork)'),  /(\d[\d,]*) illustrated galleries/g],
+  ['illustration pages',      need('illustration pages'),        /(\d[\d,]*)\+? original (?:full-page |clinical |medical )*illustrations/g],
+  ['illustration titles',     need('illustration pages'),        /(\d[\d,]*) illustration titles/g],
+  ['quiz questions',          need('quiz questions'),            /(\d[\d,]*) (?:practice questions|condition quizzes)/g],
+  ['USMLE items',             need('USMLE items'),               /(\d[\d,]*) USMLE(?:-style items|-style\b|,| questions)/g],
+  ['USMLE Step 1',            need('Step 1'),                    /Step 1 \((\d[\d,]*)\)/g],
+  ['USMLE Step 2 CK',         need('Step 2 CK'),                 /Step 2 CK \((\d[\d,]*)\)/g],
+  ['USMLE Step 3 Day 1',      need('Step 3 Day 1'),              /Step 3 Day 1 \((\d[\d,]*)\)/g],
+  ['USMLE Step 3 Day 2',      need('Step 3 Day 2'),              /Day 2 \((\d[\d,]*)\)/g],
+  ['illustrated USMLE items', need('illustrated USMLE items'),   /(\d[\d,]*) of them illustrated/g],
+  ['NCLEX items',             need('NCLEX items'),               /(\d[\d,]*) NCLEX(?:-style items|-style\b|,| questions)/g],
+  ['drug entries',            need('drug entries'),              /(\d[\d,]*)(?: drug entries|-drug pharmacology)/g],
+  ['calculators',             need('calculators'),               /(\d[\d,]*) clinical calculators/g],
+  ['guideline entries',       need('guideline entries'),         /(\d[\d,]*) (?:clinical )?guideline updates/g],
+  ['resident entries',        need('resident entries'),          /(\d[\d,]*) resident-level entries/g],
+  ['audio recordings',        need('audio recordings'),          /audio for (\d[\d,]*) conditions/g],
 
   /* ---- LABEL-TO-NUMBER pairing, added 2026-09-14 --------------------------------------------
      Everything above asks "is this number right?". The worst claim this project has actually
@@ -134,9 +134,9 @@ const CLAIMS = [
      real count (resident entries, guideline updates) on a different axis; the conditions span 21
      categories. Right numbers, wrong noun. */
   ['USMLE & NCLEX questions', need('USMLE items') + need('NCLEX items'),
-   /([\d,]+)\+? ?(?:USMLE\s*(?:&|and)\s*NCLEX|NCLEX\s*(?:&|and)\s*USMLE)[- ]?(?:style )?questions/gi],
+   /(\d[\d,]*)\+? ?(?:USMLE\s*(?:&|and)\s*NCLEX|NCLEX\s*(?:&|and)\s*USMLE)[- ]?(?:style )?questions/gi],
   ['categories per conditions', need('condition categories'),
-   /conditions?(?: guides)? (?:across|spanning) ([\d,]+) (?:medical and surgical )?(?:specialties|categories)/gi],
+   /conditions?(?: guides)? (?:across|spanning) (\d[\d,]*) (?:medical and surgical )?(?:specialties|categories)/gi],
 
   /* The TOTAL, under a phrase that cannot be confused with the 1,840. Found by running this
      checker on my own proposed replacement copy: "3,000 practice questions" failed, because
@@ -144,7 +144,7 @@ const CLAIMS = [
      was right and the phrase was taken -- the very ambiguity the two claims above exist to catch,
      reintroduced by the fix for them. The safe phrasing is explicit about being a sum. */
   ['questions in all', need('quiz questions') + need('USMLE items') + need('NCLEX items'),
-   /([\d,]+)\+? questions in all/gi],
+   /(\d[\d,]*)\+? questions in all/gi],
 ];
 
 /* WIDENING THE PATTERNS TO FIT A DOCUMENT'S PHRASING WAS TRIED ON 2026-09-15 AND REVERTED.
@@ -152,10 +152,10 @@ const CLAIMS = [
  * illustrated", so seven claims read "absent" against a table built for the marketing copy's
  * "1,010 USMLE-style items ... 231 of them illustrated". Loosening each pattern to accept both
  * immediately produced false positives in THREE documents at once:
- *   ([\d,]+) USMLE(?:-style)? items   matched "231 USMLE items carry an illustration" -- a true
+ *   (\d[\d,]*) USMLE(?:-style)? items   matched "231 USMLE items carry an illustration" -- a true
  *                                     sentence about a DIFFERENT quantity -- and reported the
  *                                     total as 231.
- *   ([\d,]+) (?:of them )?illustrated matched two unrelated numbers in the submission draft.
+ *   (\d[\d,]*) (?:of them )?illustrated matched two unrelated numbers in the submission draft.
  * The table is deliberately a fixed list of literal phrases (see the header, and CLAUDE.md's C1
  * note on why the plausible general version fails). The document was reworded to the canonical
  * vocabulary instead. IF A DOC WON'T MATCH, CHANGE THE DOC, NOT THE PATTERN. */
