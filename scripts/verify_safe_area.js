@@ -73,7 +73,12 @@
  *      inside the safe rectangle. They are position:fixed;inset:0, so nothing on <body> reaches
  *      them and each needs its own rule.
  *      THE VIEWER HAS TWO ARRANGEMENTS, and which is checked depends on the window (2026-12-02):
- *      under 600px the page sits BETWEEN its two bars and the title must be clear of it; from
+ *      under 600px the page sits BETWEEN its two bars and the title must be clear of it -- and
+ *      (2026-12-03) its hint must be clear of the bottom bar, on one line, and take no touch:
+ *      it sat on the bar's row of dots on every phone from the day the viewer shipped, in the
+ *      web tree and in both store builds, and four checks here fail on each of the three devices
+ *      under 600px against a payload built from web v153. scripts/verify_viewer_hint.js is the
+ *      same guard at real phone sizes, with touch, for any tree. From
  *      600px the page takes the height of the safe area and the bars fade in OVER it, so what is
  *      asserted there is that the page is as large as the safe area allows and centred in it, that
  *      the stage is the safe area (the arrows and the zoom's pan limits both rest on that), that
@@ -495,6 +500,61 @@ const fmt = v => v.slice(0, 3).map(l => `${l.s} [${Math.round(l.x0)}..${Math.rou
           return { gap: fr.top - tr.bottom, titleBottom: tr.bottom, pageTop: fr.top }; });
         ok(!!clear && clear.gap >= 4, `${name}: H the viewer's title is clear of the page`,
            clear ? `the title ends at ${Math.round(clear.titleBottom)}, the page starts at ${Math.round(clear.pageTop)}` : 'no title or no page');
+        /* ...AND ITS HINT MUST NOT SIT ON THE BOTTOM BAR (2026-12-03, scripts/fix_viewer_hint.js).
+           The hint pill was `bottom:96px` and the bar under it is 122px tall, so on every phone
+           the hint lay across the bar's row of dots, with the dots painted over its words -- since
+           the viewer shipped, in the web tree and in both store builds. Every leaf was inside the
+           safe rectangle, so the first check in this section passed. Run against a payload built
+           from web v153 these four fail on exactly the three devices under 600px, twelve
+           failures, each one named: that is the calibration.
+           FOUR CLAIMS, because the one-sentence version is true of a build that is still wrong:
+           - not on the DOTS, which is what was reported;
+           - clear of the WHOLE BAR. With an inset the bar grows and the dots move up; a hint that
+             does not move with them slides off the dots and onto the thumbnails, and "the hint
+             and the dots do not intersect" becomes true of it. Measured on the web tree, where
+             the hint carried no inset: at 34px that is exactly what the unfixed hint does;
+           - on ONE LINE. An auto width at left:50% is capped at half the containing block, so the
+             shipped pill was two lines and 42px tall on every phone, and 42px raised clear of the
+             bar reaches well onto the artwork. Here the containing block is narrower still: the
+             viewer takes borders for a strip down the side;
+           - A TOUCH ON IT GOES TO THE PAGE, showing and faded -- the same claim the large-window
+             branch below makes in its check 5, for the same reason. Its .hide is opacity alone.
+           THE THUMBNAILS HAVE TO BE DRAWN for any of this to mean anything: they are what makes
+           the bar 122px tall, and with none the bar is much shorter, the dots sit lower, and an
+           unfixed hint clears them. They are in the base module of an Android payload (the asset
+           packs take the full-size pages, not gthumbs/), so this runs on both platforms; if a
+           tree ever has none it is COUNTED as not run, not passed. */
+        await page.waitForFunction(() => { const t = [...document.querySelectorAll('#vstrip img')].slice(0, 4);
+          return t.length > 0 && t.every(i => i.complete && i.naturalWidth > 0); }, null, { timeout: 10000 }).catch(() => {});
+        await page.evaluate(() => gShow());
+        await page.waitForTimeout(420);
+        const HB = () => page.evaluate(() => {
+          const R = e => { const b = e.getBoundingClientRect(); return { x0: b.left, x1: b.right, y0: b.top, y1: b.bottom }; };
+          const hint = document.getElementById('zhint'), bar = document.getElementById('vbot'), th = document.querySelector('#vstrip .vth');
+          const dots = [...document.querySelectorAll('#vdots i')].map(R);
+          if (!hint || !bar || !dots.length) return null;
+          const h = R(hint), rg = document.createRange(); rg.selectNodeContents(hint);
+          const e = document.elementFromPoint((h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2);
+          return { h, bar: R(bar), n: dots.length, thumb: th ? R(th) : null,
+            under: dots.filter(d => d.x0 < h.x1 && d.x1 > h.x0 && d.y0 < h.y1 && d.y1 > h.y0).length,
+            dotsTop: Math.min(...dots.map(d => d.y0)), dotsBottom: Math.max(...dots.map(d => d.y1)),
+            lines: new Set([...rg.getClientRects()].map(q => Math.round(q.top))).size,
+            through: !!(e && e.closest('#stage')), top: e ? (e.id || String(e.className) || e.tagName) : 'nothing' }; });
+        const hb = await HB();
+        if (!hb) ok(false, `${name}: H the viewer has a hint, a bottom bar and its dots`, 'one of #zhint, #vbot, #vdots i is missing');
+        else if (!hb.thumb || (hb.thumb.y1 - hb.thumb.y0) < (hb.thumb.x1 - hb.thumb.x0) * 1.3) {
+          notRun.push(`${name}: H the viewer's hint against its bottom bar   (the thumbnails are not drawn, so the bar is not its real height)`);
+        } else {
+          const where = `the hint runs ${Math.round(hb.h.y0)}..${Math.round(hb.h.y1)}, the dots ${Math.round(hb.dotsTop)}..${Math.round(hb.dotsBottom)}, the bar starts at ${Math.round(hb.bar.y0)}`;
+          ok(hb.under === 0, `${name}: H the viewer's hint is not on the row of dots`, `${hb.under} of ${hb.n} dots are under it; ${where}`);
+          ok(hb.h.y1 <= hb.bar.y0 - 4, `${name}: H ...and it is clear of the whole bottom bar`, where);
+          ok(hb.lines === 1, `${name}: H ...and on one line`, `${hb.lines} lines, ${Math.round(hb.h.x1 - hb.h.x0)} x ${Math.round(hb.h.y1 - hb.h.y0)}pt`);
+          await page.waitForFunction(() => { const t = document.getElementById('vtop'); return !!t && t.classList.contains('hide'); }, null, { timeout: 6000 }).catch(() => {});
+          await page.waitForTimeout(450);
+          const hf = await HB();
+          ok(hb.through && !!hf && hf.through, `${name}: H ...and a touch on the hint goes to the page, showing or faded`,
+             `under the finger: ${hb.top} while it shows, ${hf ? hf.top : 'nothing'} once it has faded`);
+        }
       } else {
         const g = await page.evaluate(() => {
           const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x0: b.left, x1: b.right, y0: b.top, y1: b.bottom, w: b.width, h: b.height }; };

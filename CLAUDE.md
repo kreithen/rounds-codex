@@ -1285,6 +1285,107 @@ in), so ONE branch describes the live app. (`claude/usmle-rounds-codex-module-bm
 until 2026-12-01, is an ancestor.) Commit + push there; never push elsewhere without explicit
 permission. Do NOT open a PR unless the user asks.
 
+*(2026-12-03: ONE COMMIT IS WAITING OFF THIS BRANCH ON PURPOSE — the viewer hint, v154, on
+`claude/sharp-albattani-8ziis3`, one commit on top of this branch as it stood that day (`ca7a017`).
+It lands here in the same sitting as the v154 deploy and not before; the next section says why.
+`git branch -r --contains` that commit tells you whether it has. **And `git ls-remote` before
+believing your local idea of this branch**: the 1.1 conversation pushed to it while that work was
+under way, and the local ref was a commit behind for hours without anything saying so.)*
+
+## The viewer's hint — v154, PREPARED 2026-12-03, NOT DEPLOYED. Read before touching `.zhint`, `.vbot` or building 1.1.
+
+**State when written: the live site is v153; nothing was pushed to `rounds-codex-app`; the scripts
+are on `claude/sharp-albattani-8ziis3` and NOT on the working branch.** Derive the state rather
+than trusting this line: `git show origin/main:version.txt` in the app repo (v154 = shipped). The
+measurements, the before/after table and the redo procedure are the **v154 entry at the end of
+`app-integration-queue.md`**.
+
+**What it is.** In the full-screen gallery viewer the hint pill ("Double-tap to zoom · swipe to
+browse") sat ON the bottom bar's row of dots — `.zhint{bottom:96px}` against a bar 122px tall — on
+every window since the viewer shipped (checked: the app repo's FIRST commit, 2026-07-16, carries the
+same rules character for character — read through the GitHub API, because a session's clone is
+shallow). `scripts/fix_viewer_hint.js` rewrites that one rule:
+`bottom:calc(132px + env(safe-area-inset-bottom))`, `width:max-content;max-width:calc(100% - 24px)`,
+`pointer-events:none`, and the large-screen viewer's backing, `rgba(6,10,20,.9)`. Guards:
+`scripts/verify_viewer_hint.js` (any tree; in `preflight.sh` under every mode) and four assertions
+in section H of `verify_safe_area.js` (a payload).
+
+**The deploy and the scripts are ONE decision, and it touches iOS 1.1.**
+
+| build-repo scripts | web tree | what happens |
+|---|---|---|
+| working branch as it stands | v153 | today: builds, preflight green |
+| with this change | v153 | the payload is byte-identical — but **every preflight mode says NOT READY**, because the new guards fail on v153, as they must (run: web 17 passed / 1 failed, ios and android 17 / 2 each — "viewer hint", plus "safe areas" on a payload) |
+| working branch as it stands | v154 | **the payload build FAILS** at `add_safe_area.js` (`.zhint sits at 96px`) |
+| with this change | v154 | builds with the fix, all green |
+
+The Mac's 1.1 steps `git pull` BOTH repos before building. So push v154 and fast-forward the
+working branch in the same sitting, or do neither. **Before the 1.1 archive, build 5 carries the fix
+on iPhones** (nothing else in the payload moves, and the runbook's 826.3 MB and nine numbers are
+unchanged, so `native/MAC-RUNBOOK.md` needed no edit and got none). **After it, 1.1 is exactly what
+ran on the simulator on 2026-12-02.** The hand-off said "not part of iOS 1.1", so holding is the
+default and the choice is the physician's.
+
+`add_safe_area.js` is **two-state on purpose**: it reads which `.zhint` the tree carries, restates
+only the old one, and fails the build on a third. The old branch can be deleted once v154 has
+shipped and no v153 tree will be built again — not before.
+
+**What the description got wrong, and what measuring found.** Each of these would have shipped a
+fix that was still wrong:
+- **The pill was 42px and two lines, not "about 28px".** `position:absolute;left:50%` with no width
+  shrinks to fit HALF its containing block, so a 224px caption wraps in any window under ~450px.
+  Lifting a 42px pill by the arithmetic for a 28px one lands it 25–32px onto the artwork. **Measure
+  the box before doing arithmetic on somebody's description of it — including a hand-off's.**
+- **A bare `bottom:132px` is right only where the bottom inset is 0.** `.vbot` carries
+  `env(safe-area-inset-bottom)`; the site is installable; from the home screen an iPhone reports
+  34px and the bar is 156px tall. Anything positioned against a bar must carry the bar's inset.
+- **"The hint and the dots do not intersect" is TRUE on the broken build** with a 34px inset: the
+  old hint lies across the thumbnails there and touches no dot. Assert against the whole bar, and
+  run every window with and without the inset. **A check that restates the bug report passes on
+  every other form of the bug.**
+- **An invisible element still takes the touch.** `.zhint.hide` is `opacity:0` alone, so the hint
+  swallowed every swipe and double-tap that began on it, showing or faded — unnoticed while it sat
+  under the page. (Item 7 of the 1.1 section met the same trap and fixed it from 600px only.)
+  **And such a tap is not simply dropped**: it goes to whatever part of the bar lies across the
+  hint. With an inset that is a thumbnail, which jumps to another page; with none, Chromium's touch
+  adjustment hands it to the nearest thing that can be pressed, the dot for the page already
+  showing. Both re-render a page at zoom 1 — so "a double-tap on the hint resets the zoom" was TRUE
+  on the broken build, fifteen windows in sixteen, for a reason that had nothing to do with the
+  gesture. The caption told them apart. **When a gesture test passes on the build you believe is
+  broken, find out what received the event.**
+- **The hint now rests on the foot of the illustration, and that is not a choice.** A phone has no
+  free band between the page and the bar: 0–18px of the pill on a tall window with no inset; all
+  of it (26–28px) in the app on current iPhones, on a short phone, and from the home screen. Hence
+  the darker backing, which the patcher READS from the large-screen rule in `add_safe_area.js`
+  rather than retyping. It is the one declaration that is taste: it is plain in the before/after
+  picture sent to the physician with this work, and it can be taken back without touching the
+  other four.
+
+**Three things about the new guard that are worth more than the guard:**
+- **A double-tap must ARRIVE as one.** The viewer wants two `pointerdown`s under 300ms apart by its
+  own clock. With four browser contexts at work, two taps SENT 60ms apart arrived further apart
+  than that, and the suite failed in one window of sixteen on a build with nothing wrong. The page
+  now records when each touch reached it; a slow pair is sent again; four slow pairs running is a
+  HARNESS failure, by name. Proved by throttling the CPU: 8× passes, 30× fails saying the machine
+  is too busy. **Send-side timing is not arrival-side timing.**
+- **Produce a state through a path that works on the BROKEN build.** A draft zoomed by tapping the
+  hint itself; on v153 that tap never arrives, the third caption was never shown, and a third of
+  the geometry went unmeasured without a word.
+- **Calibration, all four measured with the checks as they stand:** the live v153 tree fails
+  **188 of 353**; a payload built from v153 **168 of 353** (the twelve phone-sized windows — the
+  four large ones pass, because the tier already kept the hint off its panel); section H fails
+  **12** (1,654 pass). On the fix: 353, 353 and **1,666 / 0**.
+
+**"Nothing from 600px changes" was my claim, and my own comparison refused it.** The tier's CSS is
+byte-for-byte what it was and no BOX differs (eleven windows, 56 elements, five states) — but the
+base rule's `max-width` reaches the hint there too, so its computed style differs in that one
+property. The true statement: no box differs; one computed property on the hint does, and draws
+nothing differently. **Say what was measured, at the precision it was measured.**
+
+**Not verified: WebKit.** Chromium only, with real touch and real `env()`. The declarations are
+old, plain CSS, and `.vbot` beside it already puts `env()` inside a `calc()`, so no surprise is
+expected — but the first look on an iPhone is the physician's, and the way back is one revert.
+
 ## iPhone Duo and iOS 1.1 — built 2026-12-01. READ BEFORE TOUCHING INSETS OR BREAKPOINTS.
 Apple's first folding iPhone shipped in autumn 2026, after the model's training. **Everything here
 about the device was read from Apple's pages that day or derived from them; nothing is from
@@ -1493,6 +1594,9 @@ are in the payload chain only (4, 5 and 7), and item 5 also needs a plugin in th
    - **Pre-existing, seen while here, NOT fixed:** on a phone the hint pill sits ON the row of dots
      (`.zhint{bottom:96px}` against dots at 104–110px), and the dots paint over its text. Web
      tree, every device, since the viewer shipped. Cosmetic; it needs a deploy.
+     *(2026-12-03: fixed and PREPARED as v154, not deployed — "The viewer's hint" section above.
+     "Cosmetic" was said before anything was measured: the hint also swallowed every touch that
+     began on it. And "on a phone" undersold it — the website's viewer had it at every width.)*
    - The runbook's check is **nine numbers now: `1 2 0 6 2 1 1 1 1`** (the fourth went 5 → 6: the
      tier is one more `(min-width:600px)` rule).
    - **I pushed the guard after running it on ONE platform, and it was wrong on the other.**

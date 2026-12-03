@@ -190,6 +190,46 @@ body{padding:env(safe-area-inset-top) calc(15px + env(safe-area-inset-right)) ca
    silently does half the work. */
 if (s.includes(MARK)) { console.log('index.html already patched -- nothing to do'); process.exit(0); }
 
+/* ---- the viewer's hint, in the two forms a web tree can carry it (2026-12-03) -------------------
+ * Until scripts/fix_viewer_hint.js the hint was `bottom:96px` with no inset of its own, and this
+ * block restated it with one. That kept it exactly where the web put it -- which was ON the
+ * bottom bar's row of dots, on every phone, since the viewer shipped: the bar is 122px tall and
+ * the hint started 96px up.
+ * scripts/fix_viewer_hint.js has the measurements. The fixed rule sits above the bar and carries
+ * the bottom inset ITSELF, because the website needs it too (it is installable, and opened from an
+ * iPhone's home screen the inset is 34px). So for a fixed tree there is nothing to restate here,
+ * and restating the old 96px would put the hint straight back on the dots.
+ *
+ * BOTH FORMS ARE ACCEPTED, AND ONLY THOSE TWO. Everything else in EXPECT pins one shipped value
+ * and stops the build when it moves; this is the one exception, and it is deliberate. The fix
+ * reaches the web tree by a deploy and this file by a git pull -- two repositories, two pushes --
+ * and a store build was waiting on the Mac the day it was written. With one accepted form,
+ * whichever push lands second leaves a payload that will not build in between. With two, this
+ * file can land first and changes NOTHING: built from an unfixed tree the payload is byte for
+ * byte the one the previous version of this script built (compared, whole tree, 2026-12-03), and
+ * the fix arrives when the web tree does.
+ * A THIRD form is a design change nobody told this file about, and stops the build as before.
+ * The old form can be deleted once nothing is built from a tree that script has not been run on
+ * (it was prepared as web v154; the live tree was v153 that day).
+ *
+ * The 600px tier further down places the hint for a large window by its own arithmetic and is
+ * the same in both cases. */
+const ZHINT_OLD = /\.zhint\{position:absolute;bottom:96px;left:50%/;
+const ZHINT_NEW = /\.zhint\{position:absolute;bottom:calc\(132px \+ env\(safe-area-inset-bottom\)\);left:50%;[^}]*width:max-content;max-width:calc\(100% - 24px\);pointer-events:none;\}/;
+const HINT_FIXED = ZHINT_NEW.test(s);
+if (HINT_FIXED === ZHINT_OLD.test(s) || s.split('.zhint{').length - 1 !== 1) {
+  console.error('FAIL: the viewer hint (.zhint) is in neither form this script knows, or there is more than one rule for it.');
+  console.error('      Known: `bottom:96px` (as shipped until web v153) and `bottom:calc(132px + env(safe-area-inset-bottom))`');
+  console.error('      with width:max-content;max-width:calc(100% - 24px);pointer-events:none (scripts/fix_viewer_hint.js).');
+  console.error('      The tree carries: ' + ((s.match(/\n(\.zhint\{[^}]*\})/) || [])[1] || '(no rule on a line of its own)'));
+  process.exit(1);
+}
+const ZHINT_BASE = HINT_FIXED
+  ? `/* The hint is NOT restated here. Its own rule now sits above the bottom bar and carries the
+   bottom inset itself (scripts/fix_viewer_hint.js). The 96px this line used to restate, with the
+   inset added, kept it on the bar's row of dots. */`
+  : '.zhint{bottom:calc(96px + env(safe-area-inset-bottom));}';
+
 /* Assert the shipped values this block overrides, so it fails loudly if the design moved under it
    rather than silently pinning a stale number. */
 const EXPECT = [
@@ -213,7 +253,8 @@ const EXPECT = [
   ['.nav is centred, 28px',   /\.nav\{position:fixed;left:50%;transform:translateX\(-50%\);bottom:14px;width:calc\(100% - 28px\);/],
   ['.toast is centred, 100px',/\.toast\{position:fixed;left:50%;bottom:100px;/],
   ['.vbot carries the bottom inset', /\.vbot\{position:absolute;bottom:0;left:0;right:0;[^}]*env\(safe-area-inset-bottom\)/],
-  ['.zhint sits at 96px',     /\.zhint\{position:absolute;bottom:96px;left:50%/],
+  HINT_FIXED ? ['.zhint clears the bottom bar and carries its inset', ZHINT_NEW]
+             : ['.zhint sits at 96px',     ZHINT_OLD],
   ['.vslide height term',     /\.vslide\{width:min\(94%,calc\(\(100vh - 132px\)\/1\.5\),1024px\);width:min\(94%,calc\(\(100svh - 132px\)\/1\.5\),1024px\);/],
   ['#rc-gate pads 22px',      /#rc-gate\{position:fixed;inset:0;[^}]*padding:22px;/],
   ['.rc-gate-card is 88vh',   /\.rc-gate-card\{[^}]*max-height:88vh;/],
@@ -353,7 +394,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
    top exceeds bottom by more than 4px, and it only binds where the page is limited by HEIGHT, so
    an iPhone held upright (limited by width) and an iPad (24 over 20) are exactly as they were. */
 .vslide{width:min(94%,calc((100vh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - max(0px, env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px))/1.5),1024px);width:min(94%,calc((100svh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - max(0px, env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px))/1.5),1024px);}
-.zhint{bottom:calc(96px + env(safe-area-inset-bottom));}
+${ZHINT_BASE}
 /* THE VIEWER IN A WINDOW WIDER THAN A PHONE, 600px AND UP (2026-12-02). Asked for from the iPhone
    Duo simulator: the full-screen page floated in the middle of a black screen, 437pt wide with the
    phone open and upright and 335pt as it unfolds. It was already as large as it can be with
@@ -542,6 +583,9 @@ console.log('--- add_safe_area.js ---');
 for (const [what] of EXPECT) console.log(`  ok    ${what}`);
 console.log(`  inset rules and the threshold-shifting script appended before </head>`);
 console.log(SW_QUERY ? `  wide-and-short tier restated with insets: ${SW_QUERY}` : '  (this tree has no rc-short-wide tier -- nothing to restate)');
+console.log(HINT_FIXED ? '  viewer hint: the tree\'s own rule clears the bottom bar and carries the inset -- not restated'
+                       : '  viewer hint: the UNFIXED rule (96px), restated with the inset exactly as before. Below 600px it sits\n' +
+                         '               on the bar\'s row of dots, and verify_safe_area.js fails on it -- fix_viewer_hint.js');
 console.log(`index.html: ${before} -> ${s.length} bytes (+${s.length - before})`);
 console.log('');
 if (PLATFORM !== 'android') {

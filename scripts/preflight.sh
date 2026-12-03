@@ -108,6 +108,7 @@ if [ -z "${RC_PW:-}" ] || [ ! -d "${RC_PW:-}/node_modules/playwright-core" ]; th
   skip "condition-page rail" "RC_PW unset or playwright-core missing"
   skip "review link"         "RC_PW unset or playwright-core missing"
   skip "layout tiers"        "RC_PW unset or playwright-core missing"
+  skip "viewer hint"         "RC_PW unset or playwright-core missing"
   [ "$NATIVE" = yes ] && skip "safe areas" "RC_PW unset or playwright-core missing"
   skip "native variant"       "RC_PW unset or playwright-core missing"
   [ "$MODE" = web ] && skip "media root" "RC_PW unset or playwright-core missing"
@@ -141,6 +142,14 @@ else
   # Levels 1 and 2 its "nothing else moved" sub-check needs --before <unpatched tree> and reports
   # itself as SKIP here; run it by hand whenever a breakpoint is touched (about four minutes).
   run "layout tiers"          node "$HERE/verify_layout_tiers.js" "$TREE"
+  # The full-screen gallery viewer's hint ("Double-tap to zoom ...") sits ABOVE the bottom bar, on
+  # one line, and a touch that lands on it reaches the page (fix_viewer_hint.js, 2026-12-03). Every
+  # mode: the rule lives in the web tree, where nothing else looks at the viewer on a phone, and a
+  # payload carries it too. Sixteen windows -- six phone sizes and two large ones, each with and
+  # without a 34px bottom inset -- driven with real touch. It fails on a tree as it stood at v153:
+  # the hint lay on the bar's row of dots from the day the viewer shipped. Own sim on 8921; about
+  # 70 seconds.
+  run "viewer hint"           node "$HERE/verify_viewer_hint.js" "$TREE"
   if [ "$NATIVE" = yes ]; then
     # PAYLOAD ONLY, and that is the point: the safe-area stylesheet is written by the payload chain,
     # so the payload has one more stylesheet than the web tree and its own cascade. Level 2's guard

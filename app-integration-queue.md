@@ -2084,6 +2084,9 @@ same bytes as before the correction**; the Mac's `~/rounds-codex` needs nothing 
 the row of dots and the dots paint over its words (`.zhint{bottom:96px}` against dots at about
 104–110px from the bottom). Web tree, every device, since the viewer shipped. Cosmetic, and it
 needs a deploy, so it is the physician's call and not part of 1.1.
+*(2026-12-03: fixed and PREPARED as v154, not deployed — the entry at the end of this file. Two
+words here were written before anything was measured: it was not only cosmetic, because the hint
+also took every touch that began on it; and the pill was 42px tall on two lines, not one.)*
 
 **Android 1.1 (version code 2) is prepared, not built:** `native/MAC-BUILD-ANDROID.md` has the
 ordered steps at its top. It delivers to Play what the web and the chain already have — the review
@@ -2113,3 +2116,204 @@ entry above. That makes the open-book idea fit better, not worse: two pages of 4
 867 points there are. Still deferred, for the reason that follows.)* Not built: the viewer's swipe, zoom and cross-gallery chaining code has been
 the source of three shipped bugs, and it is not something to change days before an archive.
 For the version after 1.1, if wanted: Duo-shaped windows only, the same box as the side rail.
+
+## v154 — the gallery viewer's hint sits above the bottom bar, not on its dots (2026-12-03)
+
+**PREPARED AND VERIFIED, NOT DEPLOYED.** Nothing has been pushed to `rounds-codex-app`; the live
+site is still v153 (`d55031d`). The hand-off for this task said to prepare it, show a before/after
+picture and ask, and that is where it stops. **It is not on the working branch either**: the
+scripts are on `claude/sharp-albattani-8ziis3`, one commit ahead of
+`claude/ios-large-screen-layout-6n2sur` as it stood that afternoon (`ca7a017`), for the reason
+under "Two things that must land together" below. That branch was also in use by the 1.1
+conversation the same day — it pushed `ca7a017` while this was being built — which is one more
+reason not to push onto it unasked. Do not trust this paragraph for the state — derive it:
+`git show origin/main:version.txt` in the app repo says v154 if it shipped.
+
+Would change `index.html`, `sw.js`, `version.txt`. `CACHE` `rounds-codex-v153` → `rounds-codex-v154`.
+`scripts/fix_viewer_hint.js`; guarded by `scripts/verify_viewer_hint.js` (new; any tree; in
+`preflight.sh` under every mode) and four new assertions in section H of `verify_safe_area.js`
+(a payload).
+
+**What it was.** In the full-screen viewer three things show for 2.8 seconds after each touch: the
+title bar, a hint pill ("Double-tap to zoom · swipe to browse") and a bottom bar holding a row of
+dots above a strip of thumbnails. The hint was `bottom:96px`; the bar is 122px tall (12 + dots 6 +
+10 + strip 80 + 14, plus the bottom inset). So the hint began 26px inside the bar, at the height of
+the dots, and because `#vbot` comes after `#zhint` in the markup at the same z-index the dots were
+painted over its words. Every window, and for as long as the live repo has existed — checked, not
+repeated: in `rounds-codex-app`'s first commit (`c3e757b`, "Add app files", 2026-07-16) the rules for
+`.zhint`, `.zhint.hide`, `.vbot`, `.vdots`, `.vdots i`, `.vstrip` and `.vth` are character for
+character what v153 carries, with `#zhint` ahead of `#vbot` in the markup. (A session's clone is
+shallow and reaches back only to v148; the first commit's `index.html` was read through the GitHub
+API.) Noticed on 2026-12-02 (the "Pre-existing and NOT fixed" paragraph above, which this entry
+closes).
+
+**Measured on the live tree before anything was written — and the description this task came with
+was wrong in three places:**
+
+| | as described | measured on v153 (`getBoundingClientRect`, not arithmetic) |
+|---|---|---|
+| the pill | "about 28px tall" | **42px: two lines, exactly half the window wide**, on every phone. It is `left:50%` with no width, and an absolutely positioned box with an auto width shrinks to fit between its left edge and the right edge of its containing block. The caption needs 224px, so under about 450px wide it wraps and orphans "browse". |
+| the fix | "for example `bottom:132px`" | right only where the bottom inset is 0. `.vbot` carries `env(safe-area-inset-bottom)`; `.zhint` carried none. The site is installable, and opened from the home screen an iPhone reports 34px there: the bar is 156px tall, the dots sit at 138–144, and a hint at a bare 132–160 is back on all ten. |
+| the check | "hint and dots do not intersect" | **true on the broken build** with a 34px inset: there the old hint (96–138) touches no dot — it lies across the thumbnails instead. So the guard checks the hint against the whole bar, and runs every window twice. |
+
+And a fourth thing that was in no description: **the hint took every touch that landed on it.**
+`.zhint.hide` is `opacity:0` and nothing more. With real touch over CDP on v153, a swipe or a
+double-tap begun on the hint never reaches the page, showing or faded; a tap on the faded hint does
+not bring the bars back; and a tap on it while the bars show is handed to whatever part of the bar
+lies across it — the dot for the page already showing (which re-renders that page at zoom 1) or,
+with an inset, a thumbnail (which jumps to another page). That mattered little while the hint sat
+in the band under the page. Clear of the bar it lies along the lower edge of the artwork, which is
+where a thumb starts a swipe.
+
+**The fix is the one rule, five declarations.** The patcher works 122 and 132 out of the shipped
+stylesheet and reads the backing out of `add_safe_area.js`; it types none of them.
+
+| declaration | why |
+|---|---|
+| `bottom:calc(132px + env(safe-area-inset-bottom))` | the bar's 122 plus 10 clear of it, and the bar's own inset, so the two move together |
+| `width:max-content; max-width:calc(100% - 24px)` | one line, 28px tall, wherever there is room for one — the longest of the three captions is 269px, so every phone — and a wrap rather than an overflow where there is not |
+| `pointer-events:none` | it is a caption; a touch on it goes to the page. The large-screen viewer in the app builds has carried this since 2026-12-02 for the same reason |
+| `background:rgba(6,10,20,.9)` (was `rgba(10,16,30,.7)`) | the next paragraph |
+
+**The trade — the physician's to accept or send back.** The hand-off asked for a check that a
+raised hint does not collide with the page on short phones. It does, and not only on short ones:
+**a phone has no free band between the page and the bar**, so a hint that is clear of the dots
+rests on the foot of the illustration for the 2.8 seconds it shows. Measured on the real trees
+("up" is pixels from the bottom of the window):
+
+| window | before: hint | dots under it | of it on the artwork | after: hint | of it on the artwork |
+|---|---|---|---|---|---|
+| website, 393 × 852 | 96–138 up, 2 lines | 10 of 10 | 0 | 132–160, 1 line | 11px |
+| website, 360 × 800 | 96–138, 2 lines | 10 of 10 | 0 | 132–160, 1 line | 14px |
+| website, 375 × 812 | 96–138, 2 lines | 10 of 10 | 0 | 132–160, 1 line | 18px |
+| website, 440 × 956 | 96–138, 2 lines | 10 of 10 | 0 | 132–160, 1 line | 0 |
+| website, 375 × 667 (short: the bar already overlaps the page) | 96–138, 2 lines | 10 of 10 | 42px, all of it | 132–160, 1 line | 28px, all of it |
+| website in a window shorter than the screen, as a phone's browser tab is (393 × 659; 360 × 640) | 96–138, 2 lines | 10 of 10 | 42px, all of it | 132–160, 1 line | 28px, all of it |
+| the same, less short (393 × 745; 412 × 785) | 96–138, 2 lines | 10 of 10 | 42px; 36px | 132–160, 1 line | 28px, all of it |
+| website from the home screen, 393 × 852, 34px inset | 96–138, 2 lines | 0 of 10 — it is across the thumbnails | 0 | 166–194, 1 line | 28px, all of it |
+| iPhone app, iPhone 17 Pro Max | 130–172, 2 lines | 10 of 10 | 4px | 166–194, 1 line | 26px |
+| iPhone app, iPhone Duo closed | 130–172, 2 lines | 10 of 10 | 42px, all of it | 166–194, 1 line | 28px, all of it |
+
+**Read the first four rows with the sixth and seventh beside them.** A window as tall as the whole
+screen with no inset is where the old hint did not touch the page, and those are the rows where
+the change costs 0–18px of artwork. But a phone's browser tab is shorter than its screen — the
+browser's own bars take their share; the sizes in those two rows are typical, not read off a
+device — and there the page already runs 20–56px behind the bottom bar, the old hint lay wholly
+on the artwork with the dots across it, and the change is from 36–42px of the page covered to 28.
+The before/after picture shown to the physician is the 393 × 852 case, on purpose: it is the one
+where the cost is plainest.
+
+The foot of every page is a row of small print — image title, category, source, the copyright line
+— and at the old 70% backing it showed through the caption, word over word. `.9` is the backing the
+large-screen viewer gave this same hint on 2026-12-02 for this same reason, so a phone and an iPad
+now show one pill. Lower positions were measured as well: in the app, on every current iPhone size
+from 375 to 440 wide, the pill is on the artwork at any height above the dots, so no position
+avoids it — only a smaller page would, and that is a different change. **If the darker pill is not
+wanted it is one declaration to take back; the other four are the fix.**
+
+**What does not change.** The hint's colour, type, border and fade; the markup; the script; the
+bar; the page. The website's viewer has one arrangement at every width, so a desktop window had the
+same overlap (a one-line hint across the dots) and gets the same fix.
+
+### The app builds: `add_safe_area.js` moves with it, and the large-screen viewer is not touched
+
+`scripts/add_safe_area.js` restated the hint for a payload as
+`.zhint{bottom:calc(96px + env(safe-area-inset-bottom))}` and its `EXPECT` list asserted
+`.zhint sits at 96px`, so a fixed web tree would either fail the build or be put straight back on
+the dots. It now **reads which form the tree carries**: for the v153 form it does exactly what it
+did; for the fixed form it restates nothing (the tree's own rule already carries the inset) and
+asserts `.zhint clears the bottom bar and carries its inset`; anything else fails the build.
+
+- **A payload built from today's live tree is byte-identical under the old chain and the new one**:
+  `diff -rq` over the whole tree, 2,456 files, 866,395,082 bytes, `index.html` md5 equal.
+- **From 600px wide the payload's own viewer tier is byte-for-byte what it was** (hint at 126px,
+  above a floating panel). What does reach it from the new rule is the two width declarations, and
+  they draw the same box: old payload against fixed payload on eleven windows from 600px, 56
+  elements of the viewer in five states (bars showing, faded, the next page, each of the two longer
+  captions) — **no box differs**, nothing but the hint differs in any of 39 computed properties,
+  and the one that differs on the hint is `max-width` (`none` → `calc(100% - 24px)`). Under 600px,
+  six windows, only the hint differs.
+  *(My first statement of this was "nothing differs from 600px". The comparison refused it — eleven
+  devices "NOT AS CLAIMED", on that one computed property — and it was the claim that was
+  corrected, not the comparison.)*
+
+### The guards, each run first against the build it has to fail on
+
+| guard | on v153 | on the fix |
+|---|---|---|
+| `verify_viewer_hint.js`, the live web tree | **188 of 353 fail**, in all sixteen windows | 353 pass |
+| `verify_viewer_hint.js`, a payload built from v153 | **168 of 353 fail** — fourteen in each of the twelve phone-sized windows, none in the four large ones (the tier already kept the hint off its panel) | 353 pass |
+| `verify_safe_area.js`, section H, a payload | **1,654 passed, 12 failed** — four on each of the three devices under 600px (iPhone 17 Pro Max upright; iPhone Duo closed, strip on either side) | **1,666 passed, 0 failed** |
+
+`verify_viewer_hint.js` is sixteen windows (360 × 800, 375 × 667, 375 × 812, 393 × 852, 440 × 956,
+320 × 568, 768 × 1024 and 1280 × 800, each with no inset and with 34px), all three captions
+produced by real double-taps, and five gestures that begin on the hint, by real touch over CDP.
+Its harness is checked before the product: the inset reached the page, the thumbnails loaded, a
+finger in the middle touches the page, a control swipe turns it, and **a double-tap arrived as
+one**. That last check exists because the suite's first run against a payload failed in one window
+of sixteen on a build with nothing wrong: with four browser contexts at work, two taps sent 60ms
+apart reached the page more than 300ms apart, which the viewer rightly does not call a double-tap.
+The page now records when each touch arrived; a slow pair is sent again, and four slow pairs in a
+row is a failure of the HARNESS, by name. With the CPU throttled 8× the suite still passes; at 30×
+it fails on those lines and says the machine is too busy.
+
+**On the prepared v154 tree, all run before anything was committed:**
+`verify_gallery_gestures.js` and `verify_gallery_chain.js` PASS (and on v153, as the control).
+`verify_sw_upgrade.js` FROM v153 TO v154: old cache deleted, new one built (21 entries), app boots
+offline with 183 conditions and 102 galleries. `preflight.sh`, one mode after another:
+**web 18 passed, 0 failed, 1 skipped** (the native variant, as always in web mode);
+**ios 19 / 0 / 1 skipped**, 826.3 MB (866,395,911 bytes in 2,456 files);
+**android 19 / 0 / 1 skipped**, 84.3 MB base and 741.9 MB in the packs. The skip in both native
+modes is "native project": the Capacitor project was not in that session's container. That check
+reads the Xcode and Android projects and one string of the web tree (`RC_SHARE_ORIGIN`), none of
+which this change touches; on the Mac the project is beside the repo and the check runs.
+"viewer hint" is the new line in all three.
+
+### Two things that must land together — and what iOS 1.1 (build 5) depends on
+
+| build-repo scripts | web tree | what happens |
+|---|---|---|
+| the working branch as it stands | v153 | today. Builds; preflight green. |
+| with this change | v153 | the payload is byte-identical, so the Mac's 1.1 steps (build, size, nine numbers) see nothing — but `preflight.sh` in every mode says **NOT READY**, because the two new guards fail on v153, as they must. Run, not inferred, against an exact copy of the live tree: **web 17 passed, 1 failed, 1 skipped** ("viewer hint", 188 of 353); **ios 17 / 2 / 1** and **android 17 / 2 / 1** ("viewer hint" 168 of 353 and "safe areas" 12 of 1,666, the same on both). Every other line is `ok`. |
+| the working branch as it stands | v154 | **the payload build fails.** Measured, not inferred: the scripts at `d8ae379` (the working branch's tip, `ca7a017`, changes one document after it and no script) against the prepared tree stop at `FAIL: expected to find .zhint sits at 96px -- the stylesheet moved`, exit 1 |
+| with this change | v154 | builds with the fix; everything green |
+
+So pushing v154 and fast-forwarding `claude/ios-large-screen-layout-6n2sur` are **one decision**,
+and it touches 1.1, because the Mac's 1.1 steps `git pull` both repos before building:
+
+- **Both before the 1.1 archive:** build 5 carries the hint fix on iPhones. Nothing else in the
+  payload moves (see above); the runbook's `826.3 MB` and `1 2 0 6 2 1 1 1 1` are unchanged
+  (measured on a payload built from the prepared tree), so `native/MAC-RUNBOOK.md` needs no edit —
+  and was not edited.
+- **Both after the archive:** 1.1 is exactly what ran on the simulator on 2026-12-02, and the fix
+  reaches the website then, iOS in the build after, Android at its next build.
+
+The hand-off said "this is not part of iOS 1.1 (build 5)", so **holding is the default** and the
+choice is the physician's. The commit therefore sits on `claude/sharp-albattani-8ziis3` — one
+commit on top of the working branch's tip, so landing it is a fast-forward unless that branch has
+moved again — and not on the working branch itself.
+
+### To deploy — or to rebuild this from nothing, since the prepared tree lived in a session's container
+
+1. Clone `rounds-codex-app`; `git show origin/main:version.txt` must still say v153. If it says
+   something later, take the next number and read what shipped in between first.
+2. `node scripts/fix_viewer_hint.js <clone> --check`, then without `--check`. It is idempotent and
+   refuses a tree whose `.zhint` rule is in neither form it knows.
+3. In `<clone>/sw.js`: `const CACHE = 'rounds-codex-v153';` → `'rounds-codex-v154'`.
+4. `node scripts/stamp_version.js <clone> --set v154-VIEWER-HINT-ABOVE-BAR --apply`, then `--check`.
+   `git diff --numstat` should read `index.html` 3/2, `sw.js` 1/1, `version.txt` 1/1.
+5. `RC_PW=/opt/node-tools sh scripts/preflight.sh web <clone>`, then `ios`, then `android`, one
+   after another (about 4, 7 and 7 minutes). Read each verdict line, not the wrapper's status.
+6. **Only with the physician's OK**, and in one sitting: push the clone's `main`, and fast-forward
+   the working branch to the commit that carries these scripts. Then verify the way this file
+   always has: `git show origin/main:<path>` for `version.txt`, the `CACHE` line and the `.zhint`
+   rule; `/version.txt` on the live site after about 90 seconds.
+
+### Not verified, and what will verify it
+
+**WebKit.** Everything above is Chromium, with real touch and real `env()` insets over CDP.
+`width:max-content`, `calc()` in `max-width` and `pointer-events:none` are old, plain CSS, and
+`.vbot` in the same stylesheet already puts `env()` inside a `calc()`, so no surprise is expected —
+but nothing here has been seen on an iPhone, and the first look is the physician's: open any
+gallery, tap a page, and the one-line hint should sit just above the dots; a swipe that starts on
+it should turn the page. If it does not look like the picture, the way back is one revert.
