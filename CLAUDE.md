@@ -367,6 +367,9 @@ pushed into that conversation's tree. Full picture in `UNIVERSAL-LINKS.md`.
   is the pre-v142 behaviour — the failure direction is safe.
   **Which UA iOS Messages sends cannot be checked from a session** (no iOS, no WebKit). If a real
   share shows the generic card, the fix is one string in `CRAWLERS`.
+  **SEEN 2026-12-03: a condition link sent by iMessage drew a card titled "Heart Failure (CHF)".**
+  The page never sets a title of its own (`document.title` appears nowhere in `index.html`), so
+  that name can only have come from the edge function — Messages is being recognised.
 - **Deep search** — `scripts/add_deep_search.js`. Searches tagline + all nine body fields +
   the 440 gallery page titles, ranked, with a match line on each card saying where it hit.
   **The index must strip `<b>` tags**: authored markup means a raw index makes "b" match all
@@ -1362,8 +1365,11 @@ are in the payload chain only (4, 5 and 7), and item 5 also needs a plugin in th
    handles a top-level navigation by intent, so the Android shell navigates and everything else
    calls `window.open`. `verify_review_link.js` clicks the real button on six simulated platforms
    and compares the URL actually requested; 13 checks fail on v150.
-   **Never checked against Apple:** `itunes.apple.com` is blocked for curl and does not resolve for
-   the fetch tool. The id is the landing page's. One tap on a real phone is the confirmation.
+   ~~**Never checked against Apple:**~~ `itunes.apple.com` is blocked for curl and does not resolve for
+   the fetch tool, so the id was the landing page's and nothing more. **CONFIRMED 2026-12-03 on the
+   physician's iPhone (TestFlight, 1.1 (5)): the App Store opened on the app and a review was
+   written and submitted.** A TestFlight install did not stop the review sheet, which I had warned
+   it might.
 2. **`scripts/lower_layout_breakpoints.js` — the tiers start at 600 and 900, not 720 and 1024.**
    669 fell in the band where the app is still a 468px column with 101px of nothing each side; 951
    got the 680 container with 135. **600 is where the Level 1 rules start to be true** (below it the
@@ -1631,6 +1637,30 @@ a case that may not exist.
   developer account landing page"); failing that, Apple Developer Support calls back from a
   request started at `developer.apple.com/contact`, US lines Mon–Fri 9 AM–7 PM Central.
 
+**2026-12-03, 1.1 (5) ON A REAL iPHONE, through TestFlight — the first time any of this ran on a
+device.** Apple had processed the build in about an hour and a half at most (uploaded 12:41,
+offered in TestFlight by 2:15) and it installed straight away, which a build held for an
+export-compliance answer does not. What the physician saw:
+- **About reads "Version 2026.12.03"** — the stamp of the payload built that morning, so the phone
+  was running the new build and not the App Store's 1.0 (4). **Ask for that line before believing
+  any test on a phone that already has the app.**
+- **"Leave us a review" opens the App Store on the app.** Item 1 above.
+- **A shared link opens the APP, on the right page — all three ways.** Shared from Heart Failure
+  to iMessage and tapped with the app sitting on Rx: Heart Failure. Tapped with the app swiped
+  away: Heart Failure. `https://rounds-codex.netlify.app/g/dvt` typed into a message and tapped:
+  the gallery, and Back went to its condition. So the entitlement, Apple's copy of the AASA, the
+  App plugin and `add_native_links.js` all work together, warm and cold. **This is the half that
+  was read from source and never compiled until this week.**
+- **Airplane Mode, app closed first: a gallery page opened at full size.** The claim the listing
+  rests on survived the new SDK.
+- **My first question about the link was answered ambiguously, and it was my question's fault.**
+  I offered three lettered outcomes after four steps; the reply was "it went back to the app, not
+  safari", which does not say WHICH PAGE. Asking again as two checks, each ending in "note what
+  the app shows", got "Heart Failure, Heart Failure". **Ask for the one observable that separates
+  the outcomes, not for a letter.**
+- **Still not seen:** a real iPhone Duo (simulator only), and the iPad layout on anything but the
+  web and the iPad simulator.
+
 **Still true and easy to forget:**
 - ~~**Nothing here has run on WebKit, iOS or a Duo.**~~ **It has run on the Duo SIMULATOR
   (2026-12-02), which is WebKit, and the layout held in five positions.** Still true: no real
@@ -1660,9 +1690,10 @@ a case that may not exist.
   the landing site's tree has no `assetlinks.json`. roundscodex.com does not resolve from a session
   (nor for the fetch tool), so it cannot be looked at from here; `adb shell pm get-app-links
   com.roundscodex.app` on the Play build settles it in one line and is asked for in the runbook.
-- **Whether a tapped link really arrives is unverified on both platforms.** The page half is
-  tested; the plugin half is read from source. Three taps on a real iPhone, two `adb` commands on
-  an emulator with the Play build. If they fail, the way out is the plugin AND the claim together.
+- ~~**Whether a tapped link really arrives is unverified on both platforms.**~~ **iOS: CONFIRMED on
+  a real iPhone, 2026-12-03** — see the paragraph above. **Android is still unverified**: two `adb`
+  commands on an emulator with the Play build, at its next build. If they fail there, the way out
+  is the plugin AND the claim together.
 - **Pixel comparisons race when run in parallel.** A fixed settle time that is enough on an idle
   machine is too short on a loaded one; `verify_layout_tiers.js` waits for network idle, then for
   three agreeing reads, and counts a mismatch only if it survives two re-reads — and a **control
