@@ -1661,7 +1661,7 @@ export-compliance answer does not. What the physician saw:
 - **Still not seen:** a real iPhone Duo (simulator only), and the iPad layout on anything but the
   web and the iPad simulator.
 
-**2026-12-03, SUBMITTED; APPROVED, reported 2026-12-04. iOS 1.1 (5) passed review on its first submission and releases itself (automatic release). Into review within about four hours of submitting.**
+**2026-12-03, SUBMITTED; APPROVED and LIVE, reported 2026-12-04. iOS 1.1 (5) passed review on its first submission and releases itself (automatic release). Into review within about four hours of submitting.**
 The exact fields, in the order that worked, are in `native/MAC-RUNBOOK.md` §7 of the 1.1 section;
 the texts that went in are in `app-store-submission-draft.md`.
 - **The iPad layout was seen on WebKit first** (iPad Pro 13-inch (M5) simulator, iPadOS 27.2). The
@@ -1688,6 +1688,14 @@ the texts that went in are in `app-store-submission-draft.md`.
   age-rating answers by 2027-01-15; a security assessment and an AIGC declaration for the China
   mainland storefront by 2027-01-31. None blocked this submission. The China pair is a decision
   (comply, or leave that storefront), and nothing about either filing has been read yet.
+- **"It doesn't show the new images of the Duo or iPad" — on the physician's own iPhone, after
+  release.** Expected: the store shows each device its own set, so an ordinary iPhone gets the
+  iPhone set (the August pictures, kept because they are still accurate on a phone). Apple's
+  pages say so for no device in so many words and do not mention it for the Duo at all; App
+  Store Connect's **Preview** button (on the *App Previews and Screenshots* tab) shows the page as
+  each device sees it. **The way to tell iPhone visitors about the Duo and iPad is the
+  Promotional Text**, which every device shows and which changes without a review; a 1.1 version
+  is drafted in `app-store-submission-draft.md`.
 - **Left undone on the Mac:** Xcode's rewritten `Package.resolved` in `~/rounds-codex-ios` is not
   committed, so `kreithen/rounds-codex-native` is one file behind what was shipped.
 

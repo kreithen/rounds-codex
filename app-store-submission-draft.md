@@ -190,6 +190,14 @@ each other — Apple indexes them separately and a repeat wastes the field.
 
 ### Promotional Text (170 characters — editable without a new build)
 
+**For 1.1, suggested 2026-12-04, NOT YET PASTED** — 163 characters, so the counter under the box
+should read **7**. Counts checked with `verify_listing_counts.js`. It exists because an ordinary
+iPhone never shows the Duo or iPad screenshots, and this field is shown on every device:
+
+> Now uses both displays on iPhone Duo, with a sidebar on iPad. 1,020 original clinical illustrations, 1,840 quiz questions and 1,010 USMLE-style items. All offline.
+
+The 1.0 text it would replace:
+
 > New: 102 illustrated galleries — 1,020 original clinical pages — plus 1,840 quiz questions and
 > 1,010 USMLE-style items. All offline. Designed by a team of clinicians.
 
