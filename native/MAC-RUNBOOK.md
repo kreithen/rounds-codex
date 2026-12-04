@@ -545,7 +545,7 @@ this one is 826 MB). Until that email, the build is in neither TestFlight nor th
 
 ## 7. App Store Connect, for 1.1
 
-**✅ SUBMITTED 2026-12-03 — "1 Item Submitted", *Waiting for Review*.** What the page is like now,
+**✅ SUBMITTED 2026-12-03 — "1 Item Submitted", *Waiting for Review*; *In Review* that evening; ✅ APPROVED, reported 2026-12-04.** What the page is like now,
 and the order that worked:
 
 1. Apps → the app → the blue **+** beside **iOS App** → `1.1` → Create.

@@ -361,7 +361,7 @@ possibly not to fetch.
 Version `1.0` — first release, so "What's New" isn't shown. For 1.1 onward, keep it to what
 changed for the user, not the build.
 
-#### What's New in 1.1 — drafted 2026-12-01, **SUBMITTED 2026-12-03** (the revised text below, both optional sentences kept)
+#### What's New in 1.1 — drafted 2026-12-01, **SUBMITTED 2026-12-03, APPROVED (reported 2026-12-04)** (the revised text below, both optional sentences kept)
 
 > iPhone Duo. Rounds Codex now uses the whole of both displays. Open the phone and the tab bar moves to the side, the library goes from two cards across to three, and you stay on the page you were reading.
 >

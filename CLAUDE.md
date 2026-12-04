@@ -1661,7 +1661,7 @@ export-compliance answer does not. What the physician saw:
 - **Still not seen:** a real iPhone Duo (simulator only), and the iPad layout on anything but the
   web and the iPad simulator.
 
-**2026-12-03, SUBMITTED. iOS 1.1 (5) is "Waiting for Review", set to release itself on approval.**
+**2026-12-03, SUBMITTED; APPROVED, reported 2026-12-04. iOS 1.1 (5) passed review on the first submission, with no questions, and releases itself (automatic release). Into review within about four hours of submitting.**
 The exact fields, in the order that worked, are in `native/MAC-RUNBOOK.md` §7 of the 1.1 section;
 the texts that went in are in `app-store-submission-draft.md`.
 - **The iPad layout was seen on WebKit first** (iPad Pro 13-inch (M5) simulator, iPadOS 27.2). The
