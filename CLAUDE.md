@@ -1658,8 +1658,8 @@ export-compliance answer does not. What the physician saw:
   safari", which does not say WHICH PAGE. Asking again as two checks, each ending in "note what
   the app shows", got "Heart Failure, Heart Failure". **Ask for the one observable that separates
   the outcomes, not for a letter.**
-- **Still not seen:** a real iPhone Duo (simulator only), and the iPad layout on anything but the
-  web and the iPad simulator.
+- **Still not seen:** ~~a real iPhone Duo (simulator only)~~ (seen 2026-12-04, below), and the
+  iPad layout on anything but the web and the iPad simulator.
 
 **2026-12-03, SUBMITTED; APPROVED and LIVE, reported 2026-12-04. iOS 1.1 (5) passed review on its first submission and releases itself (automatic release). Into review within about four hours of submitting.**
 The exact fields, in the order that worked, are in `native/MAC-RUNBOOK.md` §7 of the 1.1 section;
@@ -1699,16 +1699,50 @@ the texts that went in are in `app-store-submission-draft.md`.
 - **Left undone on the Mac:** Xcode's rewritten `Package.resolved` in `~/rounds-codex-ios` is not
   committed, so `kreithen/rounds-codex-native` is one file behind what was shipped.
 
+**2026-12-04, 1.1 ON A REAL iPHONE DUO — seven photos from the physician, the first sighting on
+the device itself.**
+- **Every posture renders as designed.** Closed: clear of the strip, white clock. Open upright: tab
+  bar along the bottom, three cards across, the reading column, the audio bar playing. Partly folded
+  upright (the tabletop pose, fold across the middle): the page just runs across the fold and reads
+  fine. Open flat: **the v152 side rail switched on**, so the real window is inside the tier's box.
+- **The real width matches the model to about a point.** Measured off the open-flat photo of the
+  galleries index **with the app's header as the ruler**: the back and share buttons' centres are
+  593pt apart in the app and 790px in the photo, and on that scale the title's two edges land within
+  1px of the photo. So the header runs 200 → 867 and the screen 0 → 951: strip 84. The height cannot
+  be read off that photo (corners, perspective). `rcSafeArea()` has still not been typed.
+- **The inner front camera sits INSIDE the page, and nothing tells a web view.** Apple, *Designing
+  for iPhone Duo*: *"The inner camera is behind the display and stays hidden until the camera is
+  active"*; its region *"is only present when the camera is active … when the camera activates, the
+  UI moves aside"*. Native apps get it as a `ReservedRegion`; neither Apple page read that day
+  mentions web content, and no `env()` inset includes it.
+  - **Where:** open flat, centre ≈ (678, 42) pt, ≈30pt across, fitted with the same ruler. Rotated
+    to upright that is ≈ (627, 678); the upright photos agree to about 6pt.
+  - **What it lands on, page at the top** (a scratch probe over 15 screens, both open positions):
+    open flat, **the mode switch's label** — "Me" of *Medical Student* on the Library, "udent" on
+    every condition page — and the end of the logo in a quiz's header; elsewhere, empty header.
+    Upright, only content that scrolls: the end of a section-header row, a card's corner, a chevron.
+  - **Unsettled: whether it shows while nothing uses the camera.** A dark disc in two of the three
+    saved photos, faint in the third, minutes apart; Apple says it should not show at all. One look
+    at a Duo in ordinary use settles it. If it does show, move the mode switch within the
+    short-wide tier — **not** push the page down, since that tier exists to give the height back.
+- **Two pre-existing slips on the Rx page, seen in the same photos, on every device:** the header
+  says *"The 200 essential drugs … All 300 essential drugs live."*, and the count line puts "300"
+  and "drugs" at opposite ends of the row (291px apart at 390 wide) — `.count` is
+  `justify-content:space-between` and the number is not wrapped with its noun. One-line web fixes;
+  the apps get them at their next build.
+
 **Still true and easy to forget:**
 - ~~**Nothing here has run on WebKit, iOS or a Duo.**~~ **It has run on the Duo SIMULATOR
-  (2026-12-02), which is WebKit, and the layout held in five positions.** Still true: no real
-  Duo, no real iPhone on this build yet, and the afternoon's larger viewer has been seen only in
-  Chromium until the physician rebuilds. The runbook's step 4 says which of two failures means what.
+  (2026-12-02), which is WebKit, and the layout held in five positions.** ~~Still true: no real
+  Duo, no real iPhone on this build yet~~ — a real iPhone ran it on 2026-12-03 and a real Duo on
+  2026-12-04 (both above). The runbook's step 4 says which of two failures means what.
 - **The partly-folded posture is not handled.** Native apps get `ReservedRegion`; nothing
   equivalent is verified for a web view. **Looked for again 2026-12-01:** Apple's engineers'
   summary of their Duo group lab (forums thread 847644) describes Viewport Segments and Device
   Posture as opt-in experimental flags in Safari on iOS 27.1, so a shipped page cannot use them.
   The simulator has a **Partially Open** button, so what sits across the fold can at least be seen.
+  **Seen on a real Duo 2026-12-04**, upright in the tabletop pose: a condition page with its audio
+  bar simply ran across the fold and read fine. Nothing is done for it, and nothing looked wrong.
 - **The Mac side was read from Apple the same day, because the runbook said "I do not know".**
   Xcode 27, 27.1, 27.2 and the 27.3 beta all need **macOS Tahoe 26.6 or later** (support table and
   both release notes). Simulators run in **Device Hub**, not Simulator.app: Closed / Partially Open /
