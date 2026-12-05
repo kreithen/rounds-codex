@@ -107,6 +107,7 @@ if [ -z "${RC_PW:-}" ] || [ ! -d "${RC_PW:-}/node_modules/playwright-core" ]; th
   skip "large-screen level 2" "RC_PW unset or playwright-core missing"
   skip "condition-page rail" "RC_PW unset or playwright-core missing"
   skip "review link"         "RC_PW unset or playwright-core missing"
+  skip "Rx header count"     "RC_PW unset or playwright-core missing"
   skip "layout tiers"        "RC_PW unset or playwright-core missing"
   [ "$NATIVE" = yes ] && skip "safe areas" "RC_PW unset or playwright-core missing"
   skip "native variant"       "RC_PW unset or playwright-core missing"
@@ -133,6 +134,12 @@ else
   # compared with native/store-ids.json. For four months this control's whole behaviour was a
   # toast, in all three builds, and no guard that asked "did something happen" would have minded.
   run "review link"           node "$HERE/verify_review_link.js" "$TREE"
+  # The Rx tab's header states one number of drugs and it is the length of the list under it. Own
+  # sim on 8921. Every mode: the payloads carry the same shell. Until v154 the header said 200 over
+  # a list of 300 and nothing read it -- the listing guard reads documents, never the app's own
+  # screens. It serves the page a shorter list to tell a counted number from a typed one, and
+  # opens the tab before the list has arrived. 10 of its 22 checks fail on v153.
+  run "Rx header count"       node "$HERE/verify_rx_header.js" "$TREE"
   # The tiers start at 600 and 900 (lower_layout_breakpoints.js, v151), which is what gives an
   # unfolded iPhone Duo -- about 669pt wide, 951 turned -- a layout instead of a phone column with
   # dead space beside it. Since v152 it also owns the wide-and-short tier (add_short_wide_rail.js):
