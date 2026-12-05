@@ -1169,6 +1169,41 @@ shape — a real number attached to the wrong noun, which is the kind that survi
 **"3,000 questions in all"** — my own first correction said "3,000 practice questions" and the guard
 caught it, which is the same ambiguity again.
 
+**The app's own screens state counts too, and the listing guard does not read them (v154,
+2026-12-05).** The Rx tab's header said *"The 200 essential drugs … **All 300 essential drugs
+live.**"* over a list of 300, from the day `rx/apply-300.js` swapped the data ("replaces ONLY the
+embedded `RX_DATA` array") until someone looked at a mock-up. Fixed by
+`scripts/fix_rx_header_count.js`; the whole record is `app-integration-queue.md`, v154.
+- **A count in the shell is counted when the page paints, never typed.** The header reads
+  `RX_DATA.length`, as the About page already did. `scripts/verify_rx_header.js` (in `preflight.sh`,
+  every mode) tells counted from typed the only way that works: it serves the page a drug file
+  seven entries short and reads the sentence. 10 of its 22 checks fail on v153 — and **4 fail on a
+  copy with 300 simply typed in**, which looks right today and is the same defect with a later
+  expiry date. **Calibrate a count guard against the obvious fix, not only against the bug.**
+- **A counted number can be ZERO, which a typed one cannot.** The tab bar is static markup and
+  answers a tap while the screen still says "Loading…", and after "Content didn't load". With
+  nothing loaded the sentence states no number; the loader's `paint()` corrects it when the list
+  lands. Any new derived count needs the same thought.
+- **Do not point `verify_listing_counts.js` at `index.html`.** Tried: it reports the code comment
+  "Resident Approach content (180 conditions, verified)" as a stale claim. **Still typed into the
+  shell and read by nothing:** the three `<meta>` descriptions (183 / 1,020 / 1,840 — a constant in
+  `add_og_tags.js`) and the USMLE banner's "1,010 board-style questions".
+- **`verify_sw_upgrade.js` swaps only the cache NAME**, so its old and new shells are the same
+  bytes and it cannot show that a returning visitor receives a new `index.html`. For v154 that was
+  driven separately: v153's three files, then v154's, then offline.
+- **An answer can arrive days after the question, and the tree under it moves.** This was built and
+  tested on 2026-12-02 and the wording was chosen on 12-05. In between, iOS 1.1 shipped from v153;
+  the lone-comma bug in the listing guard was fixed twice (here, unpushed, and on this branch —
+  identical patterns, so mine was dropped); and another conversation prepared a different web
+  change under the same number (`claude/sharp-albattani-8ziis3`, the viewer hint, "v154" — it is
+  v155 now, and its patcher's `--check` passes on the v154 tree). **Before acting on an old answer:
+  re-fetch both repos, restamp, re-run the preflights on the restamped bytes.** And push work to the
+  session's own branch the hour it exists — this session did not until the third day, and a worker
+  restart in between could have cost all of it.
+- **The `rx/` folder in the web tree still says 200** in three files. It is the July handoff bundle
+  (identical in this repo), nothing loads it, and the payload builder drops it as unreachable.
+  Records of the 200 → 300 expansion; leave them.
+
 ## Launch, marketing and the App Store
 Three files, each canonical for its own subject. **Read the relevant one before writing anything
 that will be seen outside the app** — they exist so the copy and the decisions do not drift.
@@ -1287,6 +1322,9 @@ since 2026-11-24 it carries the Android line as well (`claude/native-android-app
 in), so ONE branch describes the live app. (`claude/usmle-rounds-codex-module-bmpl61`, named here
 until 2026-12-01, is an ancestor.) Commit + push there; never push elsewhere without explicit
 permission. Do NOT open a PR unless the user asks.
+*(A cloud session is also handed a branch of its own by the harness — `claude/serene-ritchie-ob8e1u`
+for the v154 work. It was fast-forwarded from this branch and pushed alongside it with the same
+commits, so there is nothing to merge; treat such a branch as a checkpoint, not a line.)*
 
 ## iPhone Duo and iOS 1.1 — built 2026-12-01. READ BEFORE TOUCHING INSETS OR BREAKPOINTS.
 Apple's first folding iPhone shipped in autumn 2026, after the model's training. **Everything here
@@ -1730,6 +1768,10 @@ the device itself.**
   and "drugs" at opposite ends of the row (291px apart at 390 wide) — `.count` is
   `justify-content:space-between` and the number is not wrapped with its noun. One-line web fixes;
   the apps get them at their next build.
+  **The header was fixed on the web in v154 (2026-12-05)** — "Claims about the app" above; iOS 1.1
+  carries the old sentence until its next build. **The count line is unchanged:** it is a layout
+  change nobody has been asked about, and since v154 rewrites that line its fix anchors on v154's
+  form (`<b id="rxcnt">'+RX_DATA.length+'</b> drugs`), not v153's.
 
 **Still true and easy to forget:**
 - ~~**Nothing here has run on WebKit, iOS or a Duo.**~~ **It has run on the Duo SIMULATOR

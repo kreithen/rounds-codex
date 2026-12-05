@@ -1962,6 +1962,129 @@ The patcher writes the rule the wide-and-short tier already carries, under Level
 its own `<style id="rc-l2-immersive">` after Level 2's; the query, the 200 and the view names are
 read out of the shipped file. Whole lines only: a pure insertion with no declared edit.
 
+## v154 — the Rx tab's header counts the drug list (2026-12-05)
+
+**DEPLOYED 2026-12-05**, on the physician's choice of wording and go-ahead: `rounds-codex-app`
+`7a14715`. Netlify deploy `6b140d5a…`, `commit_ref` equal to the pushed commit,
+`manual_deploy: false`, created 13:10:50Z and published 13:11:34Z — **44 seconds**; `/version.txt`
+answered v154 at 13:11:39Z. `index.html`, `sw.js` and `version.txt` fetched from the live site were
+md5-identical to the tested tree, and the sentence was read back **from the live site in a
+browser**: at 320, 390 and 1366px wide it says "The 300 essential drugs — uses, dosing, half-life,
+major side effects & interactions." over 300 cards, two lines at each width, version 2026.12.05, no
+page errors.
+
+`index.html` (two lines of `rxHTML()`), `sw.js`, `version.txt`. `CACHE` `rounds-codex-v153` →
+`rounds-codex-v154`. `scripts/fix_rx_header_count.js`; guarded by `scripts/verify_rx_header.js`,
+which is in `preflight.sh` under every mode.
+
+**What it was.** The header of the Rx tab, on every device:
+
+> The 200 essential drugs — uses, dosing, half-life, major side effects & interactions. **All 300
+> essential drugs live.**
+
+over a list of 300 (`node scripts/read_shipped_counts.js`: `drug entries 300`). Noticed on
+2026-12-02 on a mock-up of the iOS 1.1 build, and recorded again on 2026-12-04 from the photographs
+of a real Duo. Not new: the first sentence was the module's *target* and the bold one a
+*build-phase status* — `rx/rx-logic.js`, in the handoff bundle still in the web tree, has the
+original, "The 200 essential drugs — … **Phase 1: 50 drugs live.**" The Tier 3 expansion took the
+list to 300 with
+`rx/apply-300.js`, which "replaces ONLY the embedded `RX_DATA` array"; the status sentence was
+brought up to date by hand and the target beside it was not.
+
+**What it says now** — the physician's wording, chosen on 2026-12-05 from a picture of the live
+header beside three candidates (with "The", without it, and with no number at all):
+
+> The 300 essential drugs — uses, dosing, half-life, major side effects & interactions.
+
+**The 300 is not written down.** The page counts `RX_DATA` when it paints, the way the About page
+already does (`'<b>'+RX_DATA.length+' drugs</b>'`) and the way the count under the search box
+always has (`rows.length`). That count's *placeholder* was a typed `300` too — `rxRender()`
+overwrites it before it is ever painted — and it reads the same array now, so `rxHTML()` has no
+number beside the word "drugs" at all.
+
+**A counted number can be zero, which a typed one cannot.** The tab bar is static markup: it
+answers a tap while the screen still says "Loading…", and after a failed load. Painted then, the
+obvious version reads "The 0 essential drugs". With nothing loaded the sentence states no number
+("Essential drugs — uses, dosing, …"), and the loader's own `paint()` puts the count in when the
+list lands. Both states were driven on v153 first: there the header claimed 200 and 300 over an
+empty list.
+
+| the guard, `verify_rx_header.js` (22 checks) | fails |
+|---|---|
+| the live v153 tree | **10** |
+| a scratch copy with 300 typed in place of 200 — the obvious fix | **4** |
+| counted, but with no handling for an empty list | **2** |
+| v154 | **0** |
+
+The second row is the one that matters. That build looks right today; it is caught by serving the
+page a drug file seven entries short and reading the sentence ("says 300, the list has 293").
+
+**What moved, against v153.** 24 screens × 3 modes × 3 window shapes: 159 of 216 identical, and
+every one of the other 57 differs by this sentence (the Rx list, and a drug's page where the list
+sits beside it from 1180px) or by the version stamp on About and My account. Geometry, with a
+v153-against-v153 control at 8 window shapes (the first pass, at a 140ms settle, flagged 1px
+differences on a few screens; v153 compared with itself also differs, so that is the page still
+settling and not the patch): identical from 390 to 1024px. Where
+the old pair of sentences needed three lines — a 320px phone, and the 340px list pane on a large
+screen — the sentence is two lines and the list starts 20px higher.
+
+`preflight.sh` on the bytes that were pushed, with this repo at `9d2b9db` plus the new guard:
+web **18 passed, 0 failed, 1 skipped** (the native variant, as always in web mode); ios **19 / 0**,
+826.3 MB; android **19 / 0**, 84.3 MB base and 741.9 MB in eleven packs — the two native runs each
+with "native project" SKIPPED, because `rounds-codex-native` was not in this session.
+`verify_sw_upgrade.js` FROM v153 TO v154: old cache deleted, new one built, app boots offline. And
+one thing that script cannot show, because it swaps only the cache *name* and so
+serves the same shell before and after: a visitor holding v153 was given the three files a deploy
+changes, and reads the new sentence on the next visit and offline after it.
+
+**It was built and tested on 2026-12-02 and deployed three days later**, when the wording question
+was answered. Nothing had reached the web tree in between (`origin/main` still `d55031d`), so the
+tree was restamped and the preflights re-run on the restamped bytes with the build chain as it
+stands now (`add_safe_area.js` and its guard both changed on 2026-12-02, after the first run).
+
+**The apps.** iOS 1.1 (5) went live on 2026-12-04, built from v153, so it carries the old sentence
+until its next build. Android 1.1 (2) is recorded as prepared, not built, and will carry the new one:
+its steps accept "v153 or later". A payload built from v154 the way the Mac steps build it prints
+`PAYLOAD : 826.3 MB` (866,395,096 bytes in 2,456 files) and the runbook's nine greps read
+1 2 0 6 2 1 1 1 1; the Android base is 84.3 MB with 1,153 files, 741.9 MB, stripped into packs.
+**Neither set of Mac steps needs a change.**
+
+**Where else it said 200: nowhere a reader looks.** Swept: the web tree, the USMLE module, both
+store drafts, the checklist, the feature graphic, the Play answer pack, the marketing brief and
+faculty email, `landing/` on this line and on `main` (the live landing page is built from the
+`main` commit that was searched — Netlify's `commit_ref`), and the eight Play screenshots (none
+shows the Rx tab). Every one says 300. The only other "200 drugs" are in `rx/` — the July handoff
+bundle, identical in this repo and the web tree: `rx-logic.js` (the Phase 1 header),
+`README-HANDOFF.md` and `apply-300.js`. They are records of the expansion, nothing loads them, and
+the payload builder already drops the folder as unreachable. **Left alone.**
+
+### Not done here, and why
+
+- **The count line still puts "300" and "drugs" at opposite ends of its row** — the second of the
+  two Rx slips recorded on 2026-12-04. It is a layout change nobody has been asked about; the
+  approval for this deploy was for the sentence. The line it lives on is one this patcher rewrites,
+  so the fix for it anchors on v154's line, not v153's.
+- **Still typed into the shell and read by no guard:** the site description in three `<meta>` tags
+  (183 conditions, 1,020 illustrations, 1,840 practice questions — a constant in
+  `scripts/add_og_tags.js`) and the USMLE banner's "1,010 board-style questions". All four are
+  correct today. `verify_listing_counts.js` cannot simply be pointed at `index.html`: tried, and it
+  reports a code comment ("Resident Approach content (180 conditions, verified)") as a stale claim.
+
+### For the conversation holding the viewer-hint fix (`claude/sharp-albattani-8ziis3`)
+
+That branch has a web change prepared and labelled **v154**. **v154 is now this deploy**, so that
+one is v155: re-run `fix_viewer_hint.js` on a fresh `origin/main`, restamp, and bump `CACHE` to
+`rounds-codex-v155` — a second deploy under the same cache name does not re-precache: a visitor
+online still gets the new page (the worker is network-first), but the copy kept for offline use
+stays the old one. The two changes do not touch each other:
+`fix_viewer_hint.js --check`, as committed on that branch, passes every one of its post-conditions
+on the v154 tree.
+
+### Not verified, and what will verify it
+
+How WebKit wraps the sentence: Chromium only, like every guard here. One look at the Rx tab on a
+phone settles it.
+
 ## Links that open the app must also open the right PAGE — found and built 2026-12-01 (app builds only)
 
 **Nothing in the web tree changed for this, and nothing was deployed.** It is a step in the native
